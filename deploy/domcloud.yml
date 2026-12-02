@@ -1,0 +1,32 @@
+source: 'https://github.com/Ossarce/portfolio'
+features:
+  - 'python 3.14'
+  - 'node lts'
+  - 'postgresql'
+  - 'ssl'
+nginx:
+  root: 'public_html/web/dist'
+  passenger:
+    enabled: 'on'
+    app_root: 'public_html/backend'
+    python: 'public_html/backend/.venv/bin/python'
+    env_var_list:
+      - 'PYTHONDONTWRITEBYTECODE=1'
+  locations:
+    - match: '/panel/'
+      alias: 'public_html/panel/dist/panel/browser/'
+      try_files: '$uri $uri/ /panel/index.html'
+      passenger:
+        enabled: 'off'
+    - match: '/media/'
+      alias: 'public_html/backend/media/'
+      passenger:
+        enabled: 'off'
+commands:
+  - 'python -m venv backend/.venv'
+  - 'backend/.venv/bin/pip install -r backend/requirements.txt'
+  - 'python deploy/domcloud_env.py "$DOMAIN" "$DATABASE" "$USERNAME" "$PGPASSWD"'
+  - 'cd backend && .venv/bin/python manage.py migrate --noinput'
+  - 'cd backend && .venv/bin/python manage.py seed_content'
+  - 'cd web && npm ci && npm run build'
+  - 'cd panel && npm ci && npm run build'

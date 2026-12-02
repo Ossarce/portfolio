@@ -42,6 +42,10 @@ cd panel && npm install && npm start
 
 Variables de producción: [`deploy/env.production.example`](deploy/env.production.example).
 
+## Deploy
+
+DOM Cloud. El primer deploy se hace pegando [`deploy/domcloud.yml`](deploy/domcloud.yml) al crear el sitio; desde ahí, cada push a `main` con `Tests` en verde despliega solo.
+
 ## Tests
 
 ```bash

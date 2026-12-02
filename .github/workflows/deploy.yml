@@ -38,4 +38,4 @@ jobs:
           webhook_url: https://my.domcloud.co/api/githubdeploy
           webhook_secret: ${{ secrets.WEBHOOK_SECRET }}
           webhook_auth: ${{ secrets.WEBHOOK_AUTH }}
-          data: '{"commands":["git pull","cd backend && .venv/bin/pip install -r requirements.txt","cd backend && .venv/bin/python manage.py migrate --noinput","cd backend && .venv/bin/python manage.py collectstatic --noinput","cd web && npm ci && npm run build","cd panel && npm ci && npm run build","mkdir -p backend/tmp && touch backend/tmp/restart.txt"]}'
+          data: '{"commands":["git pull","backend/.venv/bin/pip install -r backend/requirements.txt","cd backend && .venv/bin/python manage.py migrate --noinput","cd web && npm ci && npm run build","cd panel && npm ci && npm run build","passenger-config restart-app ~"]}'

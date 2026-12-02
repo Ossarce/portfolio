@@ -1,0 +1,80 @@
+---
+import "@fontsource-variable/archivo/wdth.css";
+import "../styles/sheet.css";
+import type { Profile } from "../lib/api";
+
+interface Props {
+  title: string;
+  description: string;
+  profile: Profile;
+}
+
+const { title, description, profile } = Astro.props;
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script is:inline>
+      // Antes de pintar, para que el tema elegido no parpadee.
+      (() => {
+        const t = localStorage.getItem("theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      })();
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <header class="site-head">
+      <div class="wrap">
+        <a class="mast" href="/">{profile.name.toUpperCase()}<small>{profile.role}</small></a>
+        <nav aria-label="Principal">
+          <a href="/#proyectos">Proyectos</a>
+          <a href="#contacto">Contacto</a>
+          <div class="theme" role="group" aria-label="Tema">
+            <button type="button" data-mode="auto" aria-pressed="true">Auto</button>
+            <button type="button" data-mode="light" aria-pressed="false">Claro</button>
+            <button type="button" data-mode="dark" aria-pressed="false">Oscuro</button>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <slot />
+
+    <footer class="site-foot" id="contacto">
+      <div class="wrap">
+        <span>{profile.name} · {year}</span>
+        <nav aria-label="Contacto">
+          {profile.email && <a href={`mailto:${profile.email}`}>{profile.email}</a>}
+          {profile.github_url && <a href={profile.github_url}>GitHub</a>}
+          {profile.linkedin_url && <a href={profile.linkedin_url}>LinkedIn</a>}
+        </nav>
+      </div>
+    </footer>
+
+    <script>
+      const root = document.documentElement;
+      const buttons = document.querySelectorAll<HTMLButtonElement>(".theme button");
+
+      const apply = (mode: string) => {
+        if (mode === "auto") delete root.dataset.theme;
+        else root.dataset.theme = mode;
+        localStorage.setItem("theme", mode);
+        buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+      };
+
+      buttons.forEach((b) => b.addEventListener("click", () => apply(b.dataset.mode ?? "auto")));
+      apply(localStorage.getItem("theme") ?? "auto");
+    </script>
+  </body>
+</html>

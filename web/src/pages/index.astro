@@ -1,16 +1,65 @@
 ---
+import Base from "../layouts/Base.astro";
+import { getProfile, getProjects, mediaUrl } from "../lib/api";
+import { diagramFor } from "../lib/diagrams";
+
+const [profile, projects] = await Promise.all([getProfile(), getProjects()]);
+const featured = projects.find((p) => p.kind === "case_study");
+const others = projects.filter((p) => p !== featured);
+const Diagram = featured ? diagramFor(featured.slug) : null;
 ---
 
-<html lang="es">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Base title={`${profile.name} · ${profile.role}`} description={profile.intro} profile={profile}>
+  <main class="wrap">
+    <section class="intro">
+      <h1>{profile.headline}</h1>
+      <p>{profile.intro}</p>
+    </section>
+
+    {featured && (
+      <section class="block" aria-labelledby="caso">
+        <div class="sheet-head">
+          <h2 id="caso">{featured.title}</h2>
+          <span>Caso de estudio · privado</span>
+        </div>
+        <ul class="feat">
+          {featured.highlights.map((item) => <li>{item}</li>)}
+        </ul>
+        <figure>
+          {Diagram && <Diagram compact />}
+          <figcaption>
+            <span>Arquitectura simplificada y anonimizada.</span>
+            <a href={`/proyectos/${featured.slug}/`}>Leer el caso completo →</a>
+          </figcaption>
+        </figure>
+      </section>
+    )}
+
+    <section class="block" id="proyectos" aria-labelledby="otros">
+      <div class="sheet-head"><h2 id="otros">{featured ? "Otros proyectos" : "Proyectos"}</h2></div>
+      <ol class="projects">
+        {others.map((project) => {
+          const href = `/proyectos/${project.slug}/`;
+          const cover = mediaUrl(project.cover);
+          return (
+            <li>
+              {cover ? (
+                <a class="thumb" href={href} tabindex="-1" aria-hidden="true">
+                  <img src={cover} alt="" width="720" height="480" loading="lazy" decoding="async" />
+                </a>
+              ) : (
+                <div class="thumb pending-shot" aria-hidden="true" />
+              )}
+              <div>
+                <h3 class="pname"><a href={href}>{project.title}</a></h3>
+                <p>{project.summary}</p>
+                <p class="pstack">{project.technologies.join(" · ")}</p>
+              </div>
+              <a class="more" href={href} aria-label={`Ver ${project.title}`}>Ver proyecto →</a>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  </main>
+</Base>

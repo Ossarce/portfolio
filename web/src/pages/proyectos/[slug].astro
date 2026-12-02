@@ -1,0 +1,138 @@
+---
+import Base from "../../layouts/Base.astro";
+import "../../styles/project.css";
+import { getProfile, getProject, getProjects, mediaUrl, paragraphs } from "../../lib/api";
+import { diagramFor } from "../../lib/diagrams";
+
+export async function getStaticPaths() {
+  const projects = await getProjects();
+  return projects.map((p) => ({ params: { slug: p.slug } }));
+}
+
+const { slug } = Astro.params;
+const [profile, project] = await Promise.all([getProfile(), getProject(slug!)]);
+const Diagram = diagramFor(project.slug);
+const isCase = project.kind === "case_study";
+const cover = mediaUrl(project.cover);
+
+const slugify = (text: string) =>
+  text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const toc = [
+  ...project.sections.map((s) => ({ id: slugify(s.title), title: s.title })),
+  ...(Diagram ? [{ id: "arquitectura", title: "Arquitectura" }] : []),
+  ...(project.decisions.length ? [{ id: "decisiones", title: "Decisiones" }] : []),
+  ...(project.results.length ? [{ id: "resultados", title: "Resultados" }] : []),
+  ...(project.technologies.length ? [{ id: "stack", title: "Stack" }] : []),
+];
+const number = (id: string) => toc.findIndex((item) => item.id === id) + 1;
+
+const contact = profile.email
+  ? { href: `mailto:${profile.email}`, label: "Escribirme" }
+  : { href: profile.linkedin_url || profile.github_url, label: "Contactar" };
+---
+
+<Base title={`${project.title} · ${profile.name}`} description={project.summary} profile={profile}>
+  <main>
+    <div class="wrap">
+      <section class="intro">
+        {isCase && <div class="partline"><span>Caso de estudio · privado y anonimizado</span></div>}
+        <h1>{project.title}</h1>
+        <p>{project.intro || project.summary}</p>
+        {(project.live_url || project.repo_url) && (
+          <p class="links">
+            {project.live_url && <a href={project.live_url}>Ver en vivo →</a>}
+            {project.repo_url && <a href={project.repo_url}>Código →</a>}
+          </p>
+        )}
+        {!isCase && project.highlights.length > 0 && (
+          <ul class="feat highlights">{project.highlights.map((item) => <li>{item}</li>)}</ul>
+        )}
+        {cover && <img class="cover" src={cover} alt={project.cover_alt} width="1440" height="960" />}
+      </section>
+    </div>
+
+    {toc.length > 1 && (
+      <nav class="toc" aria-label="En esta página">
+        <div class="wrap">
+          <ol>
+            {toc.map((item, i) => <li><a href={`#${item.id}`}><span>{i + 1}</span>{item.title}</a></li>)}
+          </ol>
+        </div>
+      </nav>
+    )}
+
+    <div class="wrap">
+      {project.sections.map((section) => {
+        const id = slugify(section.title);
+        return (
+          <section class="block" id={id} aria-labelledby={`h-${id}`}>
+            <div class="sheet-head"><h2 id={`h-${id}`}>{section.title}</h2><span>{number(id)}</span></div>
+            {paragraphs(section.body).map((p) => <p>{p}</p>)}
+          </section>
+        );
+      })}
+
+      {Diagram && (
+        <section class="block" id="arquitectura" aria-labelledby="h-arquitectura">
+          <div class="sheet-head"><h2 id="h-arquitectura">Arquitectura</h2><span>{number("arquitectura")}</span></div>
+          <figure>
+            <Diagram />
+            <figcaption><span>Arquitectura simplificada{isCase && " y anonimizada"}.</span></figcaption>
+          </figure>
+        </section>
+      )}
+
+      {project.decisions.length > 0 && (
+        <section class="block" id="decisiones" aria-labelledby="h-decisiones">
+          <div class="sheet-head"><h2 id="h-decisiones">Decisiones</h2><span>{number("decisiones")}</span></div>
+          {project.decisions.map((decision, i) => (
+            <article class="decision">
+              <header><strong>{decision.title}</strong><span>Decisión {i + 1}</span></header>
+              <div class="opts">
+                {decision.options.map((option) => (
+                  <div class:list={["opt", { chosen: option.chosen }]}>
+                    <h3>{option.label}{option.chosen && " · elegida"}</h3>
+                    <ul>{option.points.map((point) => <li>{point}</li>)}</ul>
+                  </div>
+                ))}
+              </div>
+              <p class="why">{decision.rationale}</p>
+            </article>
+          ))}
+        </section>
+      )}
+
+      {project.results.length > 0 && (
+        <section class="block" id="resultados" aria-labelledby="h-resultados">
+          <div class="sheet-head"><h2 id="h-resultados">Resultados</h2><span>{number("resultados")}</span></div>
+          <table>
+            <thead><tr><th>Métrica</th><th class="num">Valor</th></tr></thead>
+            <tbody>
+              {project.results.map((result) => (
+                <tr>
+                  <td>{result.label}</td>
+                  <td class="num">{result.value || <span class="pending">por confirmar</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {project.technologies.length > 0 && (
+        <section class="block" id="stack" aria-labelledby="h-stack">
+          <div class="sheet-head"><h2 id="h-stack">Stack</h2><span>{number("stack")}</span></div>
+          <ul class="stack">{project.technologies.map((tech) => <li>{tech}</li>)}</ul>
+        </section>
+      )}
+
+      {contact.href && (
+        <aside class="next">
+          <div><strong>¿Tienes un sistema parecido entre manos?</strong><p>Cuéntame qué necesitas y conversamos.</p></div>
+          <a class="btn" href={contact.href}>{contact.label}</a>
+        </aside>
+      )}
+    </div>
+  </main>
+</Base>

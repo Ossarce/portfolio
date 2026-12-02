@@ -1,0 +1,41 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: domcloud-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ¿Webhook configurado?
+        id: webhook
+        env:
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+          WEBHOOK_AUTH: ${{ secrets.WEBHOOK_AUTH }}
+        run: |
+          if [ -n "$WEBHOOK_SECRET" ] && [ -n "$WEBHOOK_AUTH" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Faltan WEBHOOK_SECRET y WEBHOOK_AUTH: deploy omitido"
+          fi
+
+      - name: Deploy en DOM Cloud
+        if: steps.webhook.outputs.ready == 'true'
+        uses: distributhor/workflow-webhook@v2
+        env:
+          webhook_url: https://my.domcloud.co/api/githubdeploy
+          webhook_secret: ${{ secrets.WEBHOOK_SECRET }}
+          webhook_auth: ${{ secrets.WEBHOOK_AUTH }}
+          data: '{"commands":["git pull","cd backend && .venv/bin/pip install -r requirements.txt","cd backend && .venv/bin/python manage.py migrate --noinput","cd backend && .venv/bin/python manage.py collectstatic --noinput","cd web && npm ci && npm run build","cd panel && npm ci && npm run build","mkdir -p backend/tmp && touch backend/tmp/restart.txt"]}'

@@ -1,7 +1,7 @@
 source: 'https://github.com/Ossarce/portfolio'
 features:
   - 'python 3.14'
-  - 'node lts'
+  - 'node 24'
   - 'postgresql'
   - 'ssl'
 nginx:
@@ -26,7 +26,7 @@ commands:
   - 'python -m venv backend/.venv'
   - 'backend/.venv/bin/pip install -r backend/requirements.txt'
   - 'python deploy/domcloud_env.py "$DOMAIN" "$DATABASE" "$USERNAME" "$PGPASSWD"'
-  - 'cd backend && .venv/bin/python manage.py migrate --noinput'
-  - 'cd backend && .venv/bin/python manage.py seed_content'
-  - 'cd web && npm ci && npm run build'
-  - 'cd panel && npm ci && npm run build'
+  - 'cd ~/public_html/backend && .venv/bin/python manage.py migrate --noinput'
+  - 'cd ~/public_html/backend && .venv/bin/python manage.py seed_content'
+  - 'cd ~/public_html/web && npm ci && npm run build'
+  - 'cd ~/public_html/panel && npm ci && npm run build'

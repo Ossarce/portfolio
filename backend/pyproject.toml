@@ -1,4 +1,4 @@
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "config.settings"
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
 testpaths = ["tests"]
 addopts = "--strict-markers"

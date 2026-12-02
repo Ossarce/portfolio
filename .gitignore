@@ -1,0 +1,28 @@
+# Notas de trabajo y herramientas locales
+docs/intent/
+CLAUDE.md
+.claude/
+PRODUCT.md
+DESIGN.md
+DESIGN.*.json
+.impeccable/
+AGENTS.md
+
+# Entorno
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+staticfiles/
+media/
+
+# Node / builds
+node_modules/
+dist/
+.astro/
+.angular/

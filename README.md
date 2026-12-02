@@ -20,13 +20,27 @@ Requiere Python 3.14, Node 24 y Docker.
 docker compose up -d
 cd backend && python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt && cp .env.example .env
-python manage.py migrate && python manage.py runserver
+python manage.py migrate && python manage.py seed_content
+python manage.py runserver
 ```
+
+El sitio lee la API al compilar, así que necesita el backend corriendo.
 
 ```bash
 cd web && npm install && npm run dev
 cd panel && npm install && npm start
 ```
+
+## Ambientes
+
+| | Dev (local) | Prod |
+|---|---|---|
+| Django | `config.settings.dev`: DEBUG y admin en `/admin/` | `config.settings.prod`: sin admin, variables obligatorias |
+| PostgreSQL | `compose.yaml` | La del servidor |
+| Astro | `npm run dev` contra `localhost:8000` | `npm run build` con `API_URL` obligatoria |
+| Angular | `npm start` con proxy a Django | `npm run build`, servido en `/panel/` |
+
+Variables de producción: [`deploy/env.production.example`](deploy/env.production.example).
 
 ## Tests
 

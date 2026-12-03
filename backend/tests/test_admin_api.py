@@ -1,15 +1,18 @@
 import io
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 
 import pytest
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection, connections
 from PIL import Image
 from rest_framework.test import APIClient
 
 from content.models import Decision, Project, ProjectImage, Section
 from publishing import github
-from publishing.models import PublishEvent
+from publishing.models import Change, PublishEvent
 
 pytestmark = pytest.mark.django_db
 
@@ -219,7 +222,88 @@ def configured(settings):
     settings.GITHUB_REPO = "Ossarce/portfolio"
 
 
-def test_publicar_registra_el_evento(api, configured, monkeypatch):
+@pytest.fixture
+def pending_change():
+    return Change.objects.create(action=Change.Action.UPDATED, kind="project", label="Curvia")
+
+
+def test_estado_de_pendientes_no_incluye_historial(api, pending_change):
+    assert api.get("/api/admin/publish/?pending_only=1").json() == {"pending": True}
+    pending_change.delete()
+    assert api.get("/api/admin/publish/?pending_only=1").json() == {"pending": False}
+
+
+def test_publicar_sin_cambios_no_envia_ni_registra(api, configured, monkeypatch):
+    sent = []
+    monkeypatch.setattr(github, "dispatch_publish", lambda: sent.append(True))
+
+    assert api.post("/api/admin/publish/").status_code == 204
+    assert sent == []
+    assert not PublishEvent.objects.exists()
+
+
+def test_publicar_dos_veces_solo_envia_una(api, pending_change, configured, monkeypatch):
+    sent = []
+    monkeypatch.setattr(github, "dispatch_publish", lambda: sent.append(True))
+
+    assert api.post("/api/admin/publish/").status_code == 201
+    assert api.post("/api/admin/publish/").status_code == 204
+    assert sent == [True]
+    assert list(PublishEvent.objects.get().changes.all()) == [pending_change]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_publicaciones_simultaneas_no_envian_el_mismo_lote(staff, pending_change, configured, monkeypatch):
+    if not connection.features.has_select_for_update:
+        pytest.skip("Requiere bloqueo de filas")
+
+    dispatch_started = Event()
+    second_started = Event()
+    second_dispatch = Event()
+    release = Event()
+
+    def dispatch():
+        if dispatch_started.is_set():
+            second_dispatch.set()
+        dispatch_started.set()
+        assert release.wait(5)
+
+    def publish(started=None):
+        try:
+            client = APIClient()
+            client.force_authenticate(staff)
+            if started:
+                started.set()
+            return client.post("/api/admin/publish/").status_code
+        finally:
+            connections.close_all()
+
+    monkeypatch.setattr(github, "dispatch_publish", dispatch)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        try:
+            first = pool.submit(publish)
+            assert dispatch_started.wait(5)
+            second = pool.submit(publish, second_started)
+            assert second_started.wait(5)
+            assert not second_dispatch.wait(0.3)
+        finally:
+            release.set()
+        assert (first.result(), second.result()) == (201, 204)
+    assert list(PublishEvent.objects.get().changes.all()) == [pending_change]
+
+
+def test_edicion_durante_el_envio_queda_para_la_siguiente_publicacion(api, pending_change, configured, monkeypatch):
+    def dispatch():
+        Change.objects.create(action=Change.Action.UPDATED, kind="project", label="puqis")
+
+    monkeypatch.setattr(github, "dispatch_publish", dispatch)
+    response = api.post("/api/admin/publish/")
+
+    assert [change["id"] for change in response.json()["changes"]] == [pending_change.id]
+    assert Change.objects.get(label="puqis").publish_id is None
+
+
+def test_publicar_registra_el_evento(api, pending_change, configured, monkeypatch):
     monkeypatch.setattr(github, "dispatch_publish", lambda: None)
 
     response = api.post("/api/admin/publish/")
@@ -228,7 +312,7 @@ def test_publicar_registra_el_evento(api, configured, monkeypatch):
     assert PublishEvent.objects.get().ok
 
 
-def test_publicar_registra_el_error(api, configured, monkeypatch):
+def test_publicar_registra_el_error(api, pending_change, configured, monkeypatch):
     def fail():
         raise github.PublishError("GitHub respondió 401.")
 
@@ -240,7 +324,7 @@ def test_publicar_registra_el_error(api, configured, monkeypatch):
     assert PublishEvent.objects.get().detail == "GitHub respondió 401."
 
 
-def test_publicar_respeta_el_limite_diario(api, staff, configured, monkeypatch):
+def test_publicar_respeta_el_limite_diario(api, staff, pending_change, configured, monkeypatch):
     monkeypatch.setattr(github, "dispatch_publish", lambda: None)
     PublishEvent.objects.bulk_create(PublishEvent(user=staff, ok=True) for _ in range(40))
 

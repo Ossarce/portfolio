@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAdminUser
@@ -34,20 +35,29 @@ class PublishView(APIView):
     permission_classes = [IsAdminUser]
 
     def get(self, request):
+        pending = Change.objects.filter(publish__isnull=True)
+        if request.query_params.get("pending_only") == "1":
+            return Response({"pending": pending.exists()})
         events = PublishEvent.objects.select_related("user").prefetch_related("changes__user")[:20]
-        pending = Change.objects.filter(publish__isnull=True).select_related("user")
         return Response({
             "configured": github.is_configured(),
-            "pending": ChangeSerializer(pending, many=True).data,
+            "pending": ChangeSerializer(pending.select_related("user"), many=True).data,
             "events": PublishEventSerializer(events, many=True).data,
         })
 
+    @transaction.atomic
     def post(self, request):
         if not github.is_configured():
             return Response(
                 {"detail": "Publicar no está configurado en este ambiente."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        # Bloquea el mismo lote para otros envíos sin incluir ediciones guardadas durante el dispatch.
+        pending_ids = list(
+            Change.objects.filter(publish__isnull=True).order_by("pk").select_for_update().values_list("pk", flat=True)
+        )
+        if not pending_ids:
+            return Response(status=status.HTTP_204_NO_CONTENT)
         today = PublishEvent.objects.filter(ok=True, created_at__gte=timezone.now() - timedelta(days=1)).count()
         if today >= DAILY_LIMIT:
             return Response(
@@ -60,5 +70,5 @@ class PublishView(APIView):
             event = PublishEvent.objects.create(user=request.user, ok=False, detail=str(error))
             return Response(PublishEventSerializer(event).data, status=status.HTTP_502_BAD_GATEWAY)
         event = PublishEvent.objects.create(user=request.user, ok=True)
-        Change.objects.filter(publish__isnull=True).update(publish=event)
+        Change.objects.filter(pk__in=pending_ids).update(publish=event)
         return Response(PublishEventSerializer(event).data, status=status.HTTP_201_CREATED)

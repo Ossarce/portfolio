@@ -37,20 +37,13 @@ export class Changes {
   set(pending: boolean) {
     this.pending.set(pending);
   }
-
-  mark() {
-    this.pending.set(true);
-  }
-
-  clear() {
-    this.pending.set(false);
-  }
 }
 
 @Injectable({ providedIn: 'root' })
 export class Api {
   private http = inject(HttpClient);
   private changes = inject(Changes);
+  private pendingRequest = 0;
 
   get<T>(path: string, params?: Params) {
     return firstValueFrom(this.http.get<T>(`/api/${path}`, { params }));
@@ -72,9 +65,16 @@ export class Api {
     return this.write(firstValueFrom(this.http.delete<void>(`/api/${path}`)), path);
   }
 
+  async refreshChanges(fallback = this.changes.pending()) {
+    const request = ++this.pendingRequest;
+    const { pending } = await this.get<{ pending: boolean }>('admin/publish/', { pending_only: 1 })
+      .catch(() => ({ pending: fallback }));
+    if (request === this.pendingRequest) this.changes.set(pending);
+  }
+
   private async write<T>(request: Promise<T>, path: string) {
     const result = await request;
-    if (path.startsWith('admin/') && !path.startsWith('admin/publish/')) this.changes.mark();
+    if (path.startsWith('admin/') && !path.startsWith('admin/publish/')) await this.refreshChanges(true);
     return result;
   }
 }

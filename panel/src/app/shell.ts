@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Api, Changes } from './core/api';
-import { PublishHistory } from './core/models';
 import { Auth } from './core/auth';
 import { Icon } from './core/ui';
 import { Publishing } from './publishing';
@@ -23,7 +22,7 @@ import { Publishing } from './publishing';
         </nav>
         <div class="side">
           <a class="btn link" href="/" target="_blank" rel="noopener">Ver sitio <app-icon name="external" /></a>
-          <button type="button" class="btn primary" (click)="publishing.publish()" [disabled]="publishing.state() === 'sending'" [attr.aria-busy]="publishing.state() === 'sending'">
+          <button type="button" class="btn primary" (click)="publishing.publish()" [disabled]="!publishing.canPublish()" [attr.aria-busy]="publishing.state() === 'sending'">
             @if (changes.pending()) {
               <span class="dot" aria-hidden="true"></span>
             }
@@ -80,10 +79,7 @@ export class Shell {
   protected readonly publishing = inject(Publishing);
 
   constructor() {
-    inject(Api)
-      .get<PublishHistory>('admin/publish/')
-      .then((history) => this.changes.set(history.pending.length > 0))
-      .catch(() => undefined);
+    inject(Api).refreshChanges();
   }
 
   async logout() {

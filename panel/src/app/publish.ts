@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { ChangeItem } from './change';
-import { Api, Changes } from './core/api';
+import { Api } from './core/api';
 import { Change, PublishEvent, PublishHistory, when } from './core/models';
 import { Publishing } from './publishing';
 
@@ -46,12 +46,12 @@ function group(changes: Change[]) {
               @for (change of g.items; track change.id) { <app-change [change]="change" /> }
             }
             <div class="form-actions publish-row">
-              <button type="button" class="btn primary" (click)="publishing.publish()" [disabled]="publishing.state() === 'sending' || !history()?.configured" [attr.aria-busy]="publishing.state() === 'sending'">
+              <button type="button" class="btn primary" (click)="publishing.publish()" [disabled]="!publishing.canPublish() || !history()?.configured" [attr.aria-busy]="publishing.state() === 'sending'">
                 {{ publishing.state() === 'sending' ? 'Publicando…' : 'Publicar estos cambios' }}
               </button>
             </div>
           } @else {
-            <div class="empty"><strong>El sitio está al día con lo guardado.</strong> Lo que guardes en el panel aparece aquí hasta que publiques.</div>
+            <div class="empty"><strong>No hay cambios pendientes de enviar.</strong> Revisa el historial para ver si una publicación ya llegó al sitio.</div>
           }
         </section>
 
@@ -115,7 +115,6 @@ function group(changes: Change[]) {
 })
 export default class Publish {
   private api = inject(Api);
-  private changes = inject(Changes);
   protected readonly publishing = inject(Publishing);
   protected readonly when = when;
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
@@ -141,7 +140,6 @@ export default class Publish {
     try {
       const history = await this.api.get<PublishHistory>('admin/publish/');
       this.history.set(history);
-      this.changes.set(history.pending.length > 0);
       this.status.set('ready');
     } catch {
       this.status.set('error');
@@ -169,7 +167,7 @@ export default class Publish {
     return {
       text: 'No llegó al sitio',
       tone: 'fail',
-      hint: 'El sitio no se recompiló después de esta publicación. Revisa el workflow «Publish» en GitHub Actions y vuelve a publicar; los cambios ya están guardados.',
+      hint: 'El sitio no se recompiló después de esta publicación. Revisa el workflow «Publish» en GitHub Actions. Puedes ejecutarlo de nuevo allí sin volver a guardar los cambios.',
     };
   }
 }

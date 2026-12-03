@@ -68,8 +68,3 @@ export const mediaUrl = (path: string | null) => (path ? `${MEDIA_BASE}${path}` 
 export const galleryData = (images: ProjectImage[]) =>
   JSON.stringify(images.map((i) => ({ src: mediaUrl(i.url), alt: i.alt, caption: i.caption || i.alt })));
 
-export const paragraphs = (text: string) =>
-  text
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter(Boolean);

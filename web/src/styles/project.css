@@ -6,6 +6,13 @@
 .toc a:hover{border-bottom-color:var(--accent)}
 .block p{font-size:17px;line-height:1.6;max-width:68ch}
 .block p + p{margin-top:12px}
+.block strong,.intro strong{font-weight:650;color:var(--ink)}
+ul.points{list-style:none;display:grid;gap:8px;max-width:68ch;font-size:17px;line-height:1.55}
+ul.points li{position:relative;padding-left:18px}
+ul.points li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;background:var(--accent)}
+p + ul.points,ul.points + p,ul.points + ul.points{margin-top:14px}
+.intro p + p{margin-top:12px}
+.intro ul.points{font-size:18px;color:var(--soft);margin-top:18px}
 .links{display:flex;gap:20px;margin-top:18px;font-size:15px;font-weight:600}
 .links a{color:var(--accent)}
 

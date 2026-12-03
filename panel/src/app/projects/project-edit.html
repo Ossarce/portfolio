@@ -78,11 +78,10 @@
           @if (error('summary')) { <span class="err">{{ error('summary') }}</span> }
         </label>
 
-        <label class="field">
-          <span>Introducción</span>
-          <textarea name="intro" [(ngModel)]="draft.intro" rows="5"></textarea>
-          <span class="hint">Un párrafo por línea en blanco.</span>
-        </label>
+        <div class="field">
+          <span>Introducción <em>· si está vacía, se usa el resumen</em></span>
+          <app-text-editor [(value)]="draft.intro" label="Introducción" [rows]="5" />
+        </div>
 
         <label class="field">
           <span>Puntos destacados <em>· uno por línea</em></span>

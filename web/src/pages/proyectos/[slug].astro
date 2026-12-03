@@ -2,7 +2,8 @@
 import Base from "../../layouts/Base.astro";
 import Gallery from "../../components/Gallery.astro";
 import "../../styles/project.css";
-import { getProfile, getProject, getProjects, mediaUrl, paragraphs } from "../../lib/api";
+import { getProfile, getProject, getProjects, mediaUrl } from "../../lib/api";
+import RichText from "../../components/RichText.astro";
 import { diagramFor } from "../../lib/diagrams";
 
 export async function getStaticPaths() {
@@ -39,7 +40,7 @@ const contact = profile.email
       <section class="intro">
         {isCase && <div class="partline"><span>Caso de estudio · privado y anonimizado</span></div>}
         <h1><span style={`view-transition-name: title-${project.slug}`}>{project.title}</span></h1>
-        <p>{project.intro || project.summary}</p>
+        <RichText text={project.intro || project.summary} />
         {(project.live_url || project.repo_url) && (
           <p class="links">
             {project.live_url && <a href={project.live_url}>Ver en vivo →</a>}
@@ -73,7 +74,7 @@ const contact = profile.email
         return (
           <section class="block" id={id} aria-labelledby={`h-${id}`}>
             <div class="sheet-head"><h2 id={`h-${id}`}>{section.title}</h2><span>{number(id)}</span></div>
-            {paragraphs(section.body).map((p) => <p>{p}</p>)}
+            <RichText text={section.body} />
           </section>
         );
       })}

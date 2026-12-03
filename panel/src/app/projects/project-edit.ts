@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, Errors, errorsOf, formError } from '../core/api';
 import { Project, lines, slugify } from '../core/models';
+import { TextEditor } from '../core/text-editor';
 import { Confirm, Icon } from '../core/ui';
 import { Cover } from './cover';
 import { Decisions } from './decisions';
@@ -40,7 +41,7 @@ function toDraft(project: Project | null): Draft {
 @Component({
   selector: 'app-project-edit',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, RouterLink, Icon, Confirm, Cover, Gallery, Sections, Decisions, Results],
+  imports: [FormsModule, RouterLink, Icon, Confirm, Cover, Gallery, Sections, Decisions, Results, TextEditor],
   templateUrl: './project-edit.html',
   styleUrl: './project-edit.css',
 })

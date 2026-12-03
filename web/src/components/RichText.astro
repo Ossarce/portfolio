@@ -1,0 +1,23 @@
+---
+import { blocks, type Span } from "../lib/text";
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+---
+
+{
+  blocks(text).map((block) =>
+    block.kind === "p" ? (
+      <p>{block.spans.map((s: Span) => (s.bold ? <strong>{s.text}</strong> : s.text))}</p>
+    ) : (
+      <ul class="points">
+        {block.items.map((item) => (
+          <li>{item.map((s: Span) => (s.bold ? <strong>{s.text}</strong> : s.text))}</li>
+        ))}
+      </ul>
+    ),
+  )
+}

@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { Api } from '../core/api';
 import { Collection } from '../core/collection';
 import { Result, Section } from '../core/models';
+import { TextEditor } from '../core/text-editor';
 import { Confirm, Icon } from '../core/ui';
 
 @Component({
   selector: 'app-sections',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, Confirm, Icon],
+  imports: [FormsModule, NgTemplateOutlet, Confirm, Icon, TextEditor],
   template: `
     <section class="block" id="secciones" aria-labelledby="secciones-t">
       <div class="block-head">
@@ -58,12 +59,11 @@ import { Confirm, Icon } from '../core/ui';
             <input name="title" [(ngModel)]="c.draft.title" maxlength="120" required [attr.aria-invalid]="!!c.error('title')" />
             @if (c.error('title')) { <span class="err">{{ c.error('title') }}</span> }
           </label>
-          <label class="field">
+          <div class="field">
             <span>Contenido</span>
-            <textarea name="body" [(ngModel)]="c.draft.body" rows="8" required [attr.aria-invalid]="!!c.error('body')"></textarea>
-            <span class="hint">Un párrafo por línea en blanco.</span>
+            <app-text-editor [(value)]="c.draft.body" label="Contenido" [rows]="10" [invalid]="!!c.error('body')" />
             @if (c.error('body')) { <span class="err">{{ c.error('body') }}</span> }
-          </label>
+          </div>
           @if (c.formError()) { <p class="form-error" role="alert">{{ c.formError() }}</p> }
           <div class="form-actions">
             <button class="btn primary" [disabled]="c.saving()">{{ c.saving() ? 'Guardando…' : 'Guardar sección' }}</button>
@@ -77,12 +77,13 @@ import { Confirm, Icon } from '../core/ui';
 export class Sections implements OnInit {
   private api = inject(Api);
   readonly project = input.required<number>();
-  protected c!: Collection<Section>;
+  protected c!: Collection<Section, Pick<Section, 'title' | 'body'>>;
 
   ngOnInit() {
-    this.c = new Collection<Section>(this.api, 'sections', {
+    this.c = new Collection<Section, Pick<Section, 'title' | 'body'>>(this.api, 'sections', {
       params: { project: this.project() },
       blank: () => ({ title: '', body: '' }),
+      toDraft: ({ title, body }) => ({ title, body }),
       toPayload: ({ title, body }) => ({ title, body }),
     });
     this.c.load();

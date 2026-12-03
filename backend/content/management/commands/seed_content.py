@@ -4,7 +4,7 @@ from django.core.files import File
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from content.models import Decision, DecisionOption, Profile, Project, Result, Section, Technology
+from content.models import Decision, DecisionOption, Profile, Project, ProjectImage, Result, Section, Technology
 from content.seed.data import PROFILE, PROJECTS
 
 SEED_DIR = Path(__file__).resolve().parents[2] / "seed"
@@ -50,6 +50,14 @@ class Command(BaseCommand):
             project.cover.delete(save=False)
             with open(SEED_DIR / cover, "rb") as image:
                 project.cover.save(cover, File(image), save=True)
+
+        for old in project.images.all():
+            old.image.delete(save=False)
+        project.images.all().delete()
+        for i, (filename, alt, caption) in enumerate(data.get("gallery", [])):
+            image = ProjectImage(project=project, alt=alt, caption=caption, order=i)
+            with open(SEED_DIR / filename, "rb") as file:
+                image.image.save(filename, File(file), save=True)
 
         project.sections.all().delete()
         project.decisions.all().delete()

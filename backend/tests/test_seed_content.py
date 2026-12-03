@@ -18,6 +18,7 @@ def test_carga_perfil_y_proyectos_publicados():
     assert list(Project.objects.values_list("slug", flat=True)) == ["prediccion-de-fallas", "curvia", "apacheta", "puqis"]
     assert Project.objects.get(slug="curvia").cover
     assert Project.objects.get(slug="prediccion-de-fallas").decisions.count() == 2
+    assert Project.objects.get(slug="puqis").images.count() == 4
 
 
 def test_sin_reset_no_pisa_lo_editado():
@@ -44,4 +45,5 @@ def test_reset_reemplaza_la_portada_sin_dejar_copias(tmp_path):
     call_command("seed_content")
     call_command("seed_content", reset=True)
 
-    assert sorted(p.name for p in (tmp_path / "projects").iterdir()) == ["apacheta.webp", "curvia.webp", "puqis.webp"]
+    assert sorted(p.name for p in (tmp_path / "projects").glob("*.webp")) == ["apacheta.webp", "curvia.webp", "puqis.webp"]
+    assert len(list((tmp_path / "projects" / "gallery").iterdir())) == 9

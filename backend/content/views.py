@@ -33,7 +33,7 @@ class ProjectListView(PublicMixin, generics.ListAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        return Project.objects.filter(published=True).prefetch_related("technologies")
+        return Project.objects.filter(published=True).prefetch_related("technologies", "images")
 
 
 class ProjectDetailView(PublicMixin, generics.RetrieveAPIView):
@@ -42,6 +42,7 @@ class ProjectDetailView(PublicMixin, generics.RetrieveAPIView):
     def get_object(self):
         queryset = Project.objects.filter(published=True).prefetch_related(
             "technologies",
+            "images",
             "sections",
             "results",
             Prefetch("decisions", queryset=Decision.objects.prefetch_related("options")),

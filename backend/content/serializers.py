@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Decision, DecisionOption, Experience, Profile, Project, Result, Section
+from .models import Decision, DecisionOption, Experience, Profile, Project, ProjectImage, Result, Section
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -20,12 +20,24 @@ class CoverMixin(serializers.Serializer):
         return project.cover.url if project.cover else None
 
 
+class ProjectImageSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ProjectImage
+        fields = ["url", "width", "height", "alt", "caption"]
+
+    def get_url(self, image):
+        return image.image.url
+
+
 class ProjectListSerializer(CoverMixin, serializers.ModelSerializer):
     technologies = serializers.SlugRelatedField(many=True, read_only=True, slug_field="name")
+    images = ProjectImageSerializer(many=True, read_only=True)
 
     class Meta:
         model = Project
-        fields = ["slug", "title", "kind", "summary", "highlights", "technologies", "cover", "cover_alt"]
+        fields = ["slug", "title", "kind", "summary", "highlights", "technologies", "cover", "cover_alt", "images"]
 
 
 class SectionSerializer(serializers.ModelSerializer):

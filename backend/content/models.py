@@ -66,6 +66,24 @@ class Project(models.Model):
         return self.title
 
 
+class ProjectImage(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField("imagen", upload_to="projects/gallery/", width_field="width", height_field="height")
+    width = models.PositiveIntegerField(editable=False, null=True)
+    height = models.PositiveIntegerField(editable=False, null=True)
+    alt = models.CharField("texto alternativo", max_length=200)
+    caption = models.CharField("leyenda", max_length=200, blank=True)
+    order = models.PositiveIntegerField("orden", default=0)
+
+    class Meta:
+        verbose_name = "imagen"
+        verbose_name_plural = "imágenes"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return self.alt
+
+
 class Section(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="sections")
     title = models.CharField("título", max_length=120)

@@ -65,6 +65,10 @@ PROJECTS = [
         "technologies": ["JavaScript", "Supabase", "Cloudflare Workers"],
         "cover": "curvia.webp",
         "cover_alt": "Gráfico de IMC para la edad con las curvas de referencia y el punto del paciente",
+        "gallery": [
+            ("curvia-1.webp", "Calculadora de Curvia con el IMC para la edad de una niña según la norma MINSAL", ""),
+            ("curvia-2.webp", "La misma calculadora con las curvas CDC 2000 y el IMC extendido para un caso de obesidad severa", ""),
+        ],
     },
     {
         "slug": "apacheta",
@@ -80,6 +84,11 @@ PROJECTS = [
         "technologies": ["Laravel", "PostgreSQL", "Cloudflare R2", "Leaflet"],
         "cover": "apacheta.webp",
         "cover_alt": "Portada de Apacheta: sectores de escalada documentados por quienes los escalan",
+        "gallery": [
+            ("apacheta-1.webp", "Portada de Apacheta: sectores de escalada documentados por quienes los escalan", ""),
+            ("apacheta-2.webp", "Listado de sectores con filtros por tipo de escalada, acceso y región", ""),
+            ("apacheta-3.webp", "Ficha del sector Piedra Rajada", ""),
+        ],
         "decisions": [
             {
                 "title": "Líneas del topo como datos, no dibujadas en la foto",
@@ -104,7 +113,7 @@ PROJECTS = [
     },
     {
         "slug": "puqis",
-        "title": "puqis",
+        "title": "Puqis",
         "summary": "Cuidados de una mascota compartidos en familia: comidas, vacunas y controles, offline y en tiempo real.",
         "intro": "Los cuidados de Pucca, nuestra salchicha: comidas, vacunas, controles y peso, compartidos en familia.",
         "highlights": [
@@ -116,5 +125,11 @@ PROJECTS = [
         "technologies": ["JavaScript", "Supabase Realtime", "IndexedDB", "Cloudflare Workers"],
         "cover": "puqis.webp",
         "cover_alt": "Ficha de Pucca en la app, con sus controles ordenados por urgencia",
+        "gallery": [
+            ("puqis-1.webp", "Pantalla Hoy: comidas del día y recordatorios ordenados por urgencia", ""),
+            ("puqis-2.webp", "Carnet de Pucca con el último y el próximo control de cada cuidado", ""),
+            ("puqis-3.webp", "Comida: saco actual, fecha estimada en que se acaba y últimos 7 días", ""),
+            ("puqis-4.webp", "Historial y evolución del peso, en tema oscuro", ""),
+        ],
     },
 ]

@@ -1,6 +1,11 @@
 from django.contrib import admin
 
-from .models import Decision, DecisionOption, Experience, Profile, Project, Result, Section, Technology
+from .models import Decision, DecisionOption, Experience, Profile, Project, ProjectImage, Result, Section, Technology
+
+
+class ProjectImageInline(admin.TabularInline):
+    model = ProjectImage
+    extra = 0
 
 
 class SectionInline(admin.StackedInline):
@@ -30,7 +35,7 @@ class ProjectAdmin(admin.ModelAdmin):
     list_editable = ["order", "published"]
     prepopulated_fields = {"slug": ["title"]}
     filter_horizontal = ["technologies"]
-    inlines = [SectionInline, DecisionInline, ResultInline]
+    inlines = [ProjectImageInline, SectionInline, DecisionInline, ResultInline]
 
 
 @admin.register(Decision)

@@ -1,9 +1,12 @@
 import datetime
+import io
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 from rest_framework.test import APIClient
 
-from content.models import Decision, DecisionOption, Experience, Profile, Project, Result, Section, Technology
+from content.models import Decision, DecisionOption, Experience, Profile, Project, ProjectImage, Result, Section, Technology
 
 pytestmark = pytest.mark.django_db
 
@@ -86,3 +89,19 @@ def test_api_publica_es_de_solo_lectura(client, project, method):
     response = getattr(client, method)("/api/public/projects/curvia/", {})
 
     assert response.status_code == 405
+
+
+def test_detalle_incluye_la_galeria_en_orden(client, project, settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    buffer = io.BytesIO()
+    Image.new("RGB", (30, 20)).save(buffer, "WEBP")
+    for order, alt in [(1, "Segunda"), (0, "Primera")]:
+        ProjectImage.objects.create(
+            project=project, alt=alt, order=order, image=SimpleUploadedFile(f"{alt}.webp", buffer.getvalue())
+        )
+
+    images = client.get("/api/public/projects/curvia/").json()["images"]
+
+    assert [i["alt"] for i in images] == ["Primera", "Segunda"]
+    assert images[0]["url"].startswith("/media/projects/gallery/")
+    assert (images[0]["width"], images[0]["height"]) == (30, 20)

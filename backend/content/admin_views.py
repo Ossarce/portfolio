@@ -4,7 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
-from publishing.audit import diff, filled, record, snapshot
+from publishing.audit import diff, filled, locked_order, order_snapshot, record, save_order, snapshot
 from publishing.models import Change
 
 from . import admin_serializers as s
@@ -18,20 +18,26 @@ class AdminMixin:
 
 class ReorderMixin:
     @action(detail=False, methods=["post"])
+    @transaction.atomic
     def reorder(self, request):
         ids = request.data.get("ids")
-        if not isinstance(ids, list) or not all(isinstance(i, int) for i in ids):
+        if not isinstance(ids, list) or not ids or not all(type(i) is int for i in ids) or len(set(ids)) != len(ids):
             raise serializers.ValidationError({"ids": "Debe ser una lista de ids."})
-        items = {item.id: item for item in self.get_queryset().filter(id__in=ids)}
-        if len(items) != len(ids):
-            raise serializers.ValidationError({"ids": "Hay ids que no existen."})
-        with transaction.atomic():
-            for order, item_id in enumerate(ids):
-                items[item_id].order = order
-                items[item_id].save(update_fields=["order"])
-        if items:
-            project = getattr(next(iter(items.values())), "project", None)
-            record(request, Change.Action.REORDERED, self.audit_kind, "Orden", project)
+        queryset = self.get_queryset().prefetch_related(None)
+        first = queryset.filter(pk=ids[0]).first()
+        if first is None:
+            raise serializers.ValidationError({"ids": "Hay elementos que no existen."})
+        project = getattr(first, "project", None)
+        if project:
+            queryset = queryset.filter(project=project)
+        previous = locked_order(queryset)
+        by_id = {item.pk: item for item in previous}
+        if set(by_id) != set(ids):
+            raise serializers.ValidationError({"ids": "Envía toda la lista de un mismo proyecto. Recarga si cambió."})
+        if list(by_id) != ids:
+            after = [by_id[item_id] for item_id in ids]
+            save_order(queryset.model, after)
+            record(request, Change.Action.REORDERED, self.audit_kind, "Orden", project, {"order": [order_snapshot(previous), order_snapshot(after)]})
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -44,23 +50,34 @@ class AuditMixin:
     def audit_project(self, item):
         return getattr(item, "project", None)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         super().perform_create(serializer)
         item = serializer.instance
         fields = filled(snapshot(serializer.data))
-        record(self.request, Change.Action.CREATED, self.audit_kind, self.audit_label(item), self.audit_project(item), fields)
+        if self.audit_kind == "image":
+            fields["image"] = [None, True]
+        record(self.request, Change.Action.CREATED, self.audit_kind, self.audit_label(item), self.audit_project(item), fields, object_id=item.pk)
 
+    @transaction.atomic
     def perform_update(self, serializer):
-        before = snapshot(self.get_serializer(serializer.instance).data)
+        item = serializer.instance
+        if item.pk is not None:
+            item = type(item).objects.select_for_update().get(pk=item.pk)
+            serializer.instance = item
+        if "project" in serializer.validated_data and item.project != serializer.validated_data["project"]:
+            raise serializers.ValidationError({"project": "No se puede mover el elemento a otro proyecto."})
+        before = snapshot(self.get_serializer(item).data)
         super().perform_update(serializer)
         item = serializer.instance
         if changes := diff(before, snapshot(serializer.data)):
-            record(self.request, Change.Action.UPDATED, self.audit_kind, self.audit_label(item), self.audit_project(item), changes)
+            record(self.request, Change.Action.UPDATED, self.audit_kind, self.audit_label(item), self.audit_project(item), changes, object_id=item.pk)
 
+    @transaction.atomic
     def perform_destroy(self, item):
-        label, project = self.audit_label(item), self.audit_project(item)
+        label, project, object_id = self.audit_label(item), self.audit_project(item), item.pk
+        record(self.request, Change.Action.DELETED, self.audit_kind, label, project, object_id=object_id)
         super().perform_destroy(item)
-        record(self.request, Change.Action.DELETED, self.audit_kind, label, project)
 
 
 class ByProjectMixin:

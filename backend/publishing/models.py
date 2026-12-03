@@ -29,10 +29,13 @@ class Change(models.Model):
     # Sin FK: el registro debe sobrevivir al borrado del proyecto.
     project_id = models.IntegerField(null=True, blank=True)
     project_title = models.CharField("proyecto", max_length=120, blank=True)
+    object_id = models.PositiveBigIntegerField(null=True, blank=True)
     fields = models.JSONField("campos", default=dict, blank=True)
     publish = models.ForeignKey(
         PublishEvent, on_delete=models.SET_NULL, null=True, blank=True, related_name="changes", verbose_name="publicación"
     )
+    reverted_at = models.DateTimeField(null=True, blank=True)
+    reverted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="reverted_changes")
 
     class Meta:
         verbose_name = "cambio"

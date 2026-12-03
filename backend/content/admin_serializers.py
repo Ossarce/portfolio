@@ -125,7 +125,10 @@ class DecisionSerializer(serializers.ModelSerializer):
         options = validated_data.pop("options", None)
         decision = super().update(decision, validated_data)
         if options is not None:
-            self.save_options(decision, options)
+            previous = list(decision.options.values_list("label", "points", "chosen"))
+            incoming = [(option["label"], option.get("points", []), option.get("chosen", False)) for option in options]
+            if previous != incoming:
+                self.save_options(decision, options)
         return decision
 
 

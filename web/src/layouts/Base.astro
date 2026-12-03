@@ -8,10 +8,16 @@ interface Props {
   title: string;
   description: string;
   profile: Profile;
+  contactTitle?: string;
 }
 
-const { title, description, profile } = Astro.props;
+const { title, description, profile, contactTitle = "¿Conversamos?" } = Astro.props;
 const year = new Date().getFullYear();
+const reach = profile.email
+  ? { href: `mailto:${profile.email}`, label: "Escribirme" }
+  : profile.linkedin_url
+    ? { href: profile.linkedin_url, label: "Escribirme por LinkedIn" }
+    : null;
 ---
 
 <!doctype html>
@@ -55,12 +61,27 @@ const year = new Date().getFullYear();
 
     <footer class="site-foot" id="contacto">
       <div class="wrap">
-        <span>{profile.name} · {year}</span>
-        <nav aria-label="Contacto">
-          {profile.email && <a href={`mailto:${profile.email}`}>{profile.email}</a>}
-          {profile.github_url && <a href={profile.github_url}>GitHub</a>}
-          {profile.linkedin_url && <a href={profile.linkedin_url}>LinkedIn</a>}
-        </nav>
+        <div class="contact">
+          <div>
+            <strong class="contact-title">{contactTitle}</strong>
+            <p>Cuéntame qué necesitas y conversamos.</p>
+            {(profile.open_to_freelance || profile.location) && (
+              <ul class="facts">
+                {profile.open_to_freelance && <li class="available">Disponible para proyectos freelance</li>}
+                {profile.location && <li>{profile.location}</li>}
+              </ul>
+            )}
+          </div>
+          {reach && <a class="btn" href={reach.href}>{reach.label}</a>}
+        </div>
+        <div class="foot-line">
+          <span>{profile.name} · {year}</span>
+          <nav aria-label="Contacto">
+            {profile.email && <a href={`mailto:${profile.email}`}>{profile.email}</a>}
+            {profile.linkedin_url && <a href={profile.linkedin_url}>LinkedIn</a>}
+            {profile.github_url && <a href={profile.github_url}>GitHub</a>}
+          </nav>
+        </div>
       </div>
     </footer>
 

@@ -30,16 +30,10 @@
 .stack{display:flex;flex-wrap:wrap;gap:8px;list-style:none}
 .stack li{border:1px solid var(--hair);padding:4px 10px;font-size:14px}
 
-.next{display:flex;justify-content:space-between;align-items:center;gap:24px;border-top:3px solid var(--ink);padding:28px 0 40px}
-.next strong{display:block;font-stretch:85%;font-size:24px;margin-bottom:4px}
-.next p{color:var(--soft)}
-.btn{background:var(--accent);color:var(--accent-ink);font-weight:700;padding:12px 20px;text-decoration:none;border:2px solid var(--accent);white-space:nowrap}
-.btn:hover{background:transparent;color:var(--accent)}
 
 @media (max-width:760px){
   .decision .opts{grid-template-columns:1fr}
   .decision .opt + .opt{border-left:0;border-top:1px solid var(--hair)}
   .decision header{flex-direction:column;gap:2px}
-  .next{flex-direction:column;align-items:flex-start}
 }
 .intro .highlights{margin:24px 0 0}

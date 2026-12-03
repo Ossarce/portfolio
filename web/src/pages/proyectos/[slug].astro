@@ -28,13 +28,9 @@ const toc = [
   ...(project.technologies.length ? [{ id: "stack", title: "Stack" }] : []),
 ];
 const number = (id: string) => toc.findIndex((item) => item.id === id) + 1;
-
-const contact = profile.email
-  ? { href: `mailto:${profile.email}`, label: "Escribirme" }
-  : { href: profile.linkedin_url || profile.github_url, label: "Contactar" };
 ---
 
-<Base title={`${project.title} · ${profile.name}`} description={project.summary} profile={profile}>
+<Base title={`${project.title} · ${profile.name}`} description={project.summary} profile={profile} contactTitle="¿Tienes un sistema parecido entre manos?">
   <main>
     <div class="wrap">
       <section class="intro">
@@ -131,13 +127,6 @@ const contact = profile.email
           <div class="sheet-head"><h2 id="h-stack">Stack</h2><span>{number("stack")}</span></div>
           <ul class="stack">{project.technologies.map((tech) => <li>{tech}</li>)}</ul>
         </section>
-      )}
-
-      {contact.href && (
-        <aside class="next">
-          <div><strong>¿Tienes un sistema parecido entre manos?</strong><p>Cuéntame qué necesitas y conversamos.</p></div>
-          <a class="btn" href={contact.href}>{contact.label}</a>
-        </aside>
       )}
     </div>
   </main>

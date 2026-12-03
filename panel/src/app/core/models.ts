@@ -83,12 +83,31 @@ export interface Profile {
   open_to_freelance: boolean;
 }
 
+export interface Change {
+  id: number;
+  user: string | null;
+  created_at: string;
+  action: 'created' | 'updated' | 'deleted' | 'reordered';
+  kind: string;
+  label: string;
+  project_id: number | null;
+  project_title: string;
+  fields: Record<string, [unknown, unknown]>;
+}
+
 export interface PublishEvent {
   id: number;
   user: string | null;
   created_at: string;
   ok: boolean;
   detail: string;
+  changes: Change[];
+}
+
+export interface PublishHistory {
+  configured: boolean;
+  pending: Change[];
+  events: PublishEvent[];
 }
 
 export const KIND_LABEL: Record<Project['kind'], string> = {

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { Changes } from './core/api';
+import { Api, Changes } from './core/api';
+import { PublishHistory } from './core/models';
 import { Auth } from './core/auth';
 import { Icon } from './core/ui';
 import { Publishing } from './publishing';
@@ -77,6 +78,13 @@ export class Shell {
   private router = inject(Router);
   protected readonly changes = inject(Changes);
   protected readonly publishing = inject(Publishing);
+
+  constructor() {
+    inject(Api)
+      .get<PublishHistory>('admin/publish/')
+      .then((history) => this.changes.set(history.pending.length > 0))
+      .catch(() => undefined);
+  }
 
   async logout() {
     await this.auth.logout().catch(() => this.auth.user.set(null));

@@ -29,19 +29,21 @@ export function formError(errors: Errors): string | null {
   return [...(errors['detail'] ?? []), ...(errors['non_field_errors'] ?? [])].join(' ') || null;
 }
 
-/** Cambios guardados que el sitio estático todavía no muestra. */
+/** Hay cambios guardados que todavía no entran en una publicación. La fuente es el registro del servidor. */
 @Injectable({ providedIn: 'root' })
 export class Changes {
-  readonly pending = signal(localStorage.getItem('panel.pending') === '1');
+  readonly pending = signal(false);
+
+  set(pending: boolean) {
+    this.pending.set(pending);
+  }
 
   mark() {
     this.pending.set(true);
-    localStorage.setItem('panel.pending', '1');
   }
 
   clear() {
     this.pending.set(false);
-    localStorage.removeItem('panel.pending');
   }
 }
 

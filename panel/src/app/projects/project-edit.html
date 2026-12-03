@@ -1,0 +1,138 @@
+@switch (status()) {
+  @case ('loading') {
+    <div class="skeleton page-skel" aria-label="Cargando proyecto"><span></span><span></span><span></span><span></span></div>
+  }
+  @case ('error') {
+    <header class="page-head"><h1>Proyecto</h1></header>
+    <p class="form-error" role="alert">
+      No se pudo cargar el proyecto. Puede que lo hayan borrado.
+      <a routerLink="/proyectos">Volver a la lista</a>
+    </p>
+  }
+  @default {
+    <header class="page-head">
+      <div>
+        <a class="crumb" routerLink="/proyectos">Proyectos</a>
+        <h1>{{ project()?.title || 'Nuevo proyecto' }}</h1>
+      </div>
+      @if (project(); as p) {
+        <div class="actions">
+          <span class="pill" [class.on]="p.published" [class.off]="!p.published">{{ p.published ? 'Publicado' : 'Borrador' }}</span>
+          @if (p.published) {
+            <a class="btn link" [href]="'/proyectos/' + p.slug + '/'" target="_blank" rel="noopener">Ver en el sitio <app-icon name="external" /></a>
+          }
+        </div>
+      }
+    </header>
+
+    @if (project()) {
+      <nav class="jump" aria-label="Bloques del proyecto">
+        <a routerLink="." fragment="datos">Datos</a>
+        <a routerLink="." fragment="portada">Portada</a>
+        <a routerLink="." fragment="galeria">Galería</a>
+        <a routerLink="." fragment="secciones">Secciones</a>
+        <a routerLink="." fragment="decisiones">Decisiones</a>
+        <a routerLink="." fragment="resultados">Resultados</a>
+      </nav>
+    }
+
+    <section class="block" id="datos" aria-labelledby="datos-t">
+      <div class="block-head">
+        <h2 id="datos-t">Datos</h2>
+        <p>Lo que aparece en la portada del sitio y al inicio de la hoja.</p>
+      </div>
+      <form class="sheet" (ngSubmit)="save()" (input)="saved.set(false)" (change)="saved.set(false)">
+        <div class="grid-2">
+          <label class="field">
+            <span>Título</span>
+            <input name="title" [(ngModel)]="draft.title" (ngModelChange)="titleChanged($event)" maxlength="120" required [attr.aria-invalid]="!!error('title')" />
+            @if (error('title')) { <span class="err">{{ error('title') }}</span> }
+          </label>
+          <label class="field">
+            <span>Dirección <em>· /proyectos/{{ draft.slug || '…' }}/</em></span>
+            <input name="slug" [(ngModel)]="draft.slug" (ngModelChange)="slugChanged()" pattern="[a-z0-9-]+" required [attr.aria-invalid]="!!error('slug')" />
+            @if (error('slug')) { <span class="err">{{ error('slug') }}</span> }
+            @else if (project()?.published) { <span class="hint">Cambiarla rompe los enlaces que ya compartiste.</span> }
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Tipo</span>
+            <select name="kind" [(ngModel)]="draft.kind">
+              <option value="project">Proyecto</option>
+              <option value="case_study">Caso de estudio</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Tecnologías <em>· separadas por coma</em></span>
+            <input name="technologies" [(ngModel)]="draft.technologies" placeholder="Django, PostgreSQL, Astro" />
+            @if (error('technologies')) { <span class="err">{{ error('technologies') }}</span> }
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Resumen <em>· {{ draft.summary.length }}/200</em></span>
+          <input name="summary" [(ngModel)]="draft.summary" maxlength="200" required [attr.aria-invalid]="!!error('summary')" />
+          <span class="hint">Una frase: qué es y para quién. Sale en la lista de proyectos.</span>
+          @if (error('summary')) { <span class="err">{{ error('summary') }}</span> }
+        </label>
+
+        <label class="field">
+          <span>Introducción</span>
+          <textarea name="intro" [(ngModel)]="draft.intro" rows="5"></textarea>
+          <span class="hint">Un párrafo por línea en blanco.</span>
+        </label>
+
+        <label class="field">
+          <span>Puntos destacados <em>· uno por línea</em></span>
+          <textarea name="highlights" [(ngModel)]="draft.highlights" rows="4"></textarea>
+          @if (error('highlights')) { <span class="err">{{ error('highlights') }}</span> }
+        </label>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Repositorio <em>· opcional</em></span>
+            <input name="repo_url" type="url" [(ngModel)]="draft.repo_url" placeholder="https://github.com/…" [attr.aria-invalid]="!!error('repo_url')" />
+            @if (error('repo_url')) { <span class="err">{{ error('repo_url') }}</span> }
+          </label>
+          <label class="field">
+            <span>Sitio en vivo <em>· opcional</em></span>
+            <input name="live_url" type="url" [(ngModel)]="draft.live_url" placeholder="https://…" [attr.aria-invalid]="!!error('live_url')" />
+            @if (error('live_url')) { <span class="err">{{ error('live_url') }}</span> }
+          </label>
+        </div>
+
+        <label class="check">
+          <input name="published" type="checkbox" [(ngModel)]="draft.published" />
+          Publicado: aparece en el sitio la próxima vez que publiques
+        </label>
+
+        @if (formError()) { <p class="form-error" role="alert">{{ formError() }}</p> }
+
+        <div class="form-actions">
+          <button class="btn primary" [disabled]="saving()" [attr.aria-busy]="saving()">
+            {{ saving() ? 'Guardando…' : project() ? 'Guardar datos' : 'Crear proyecto' }}
+          </button>
+          <span class="saved" role="status">{{ saved() ? 'Guardado. Publica para verlo en el sitio.' : '' }}</span>
+        </div>
+      </form>
+    </section>
+
+    @if (project(); as p) {
+      <app-cover [project]="p" (changed)="project.set($event)" />
+      <app-gallery [project]="p.id" />
+      <app-sections [project]="p.id" />
+      <app-decisions [project]="p.id" />
+      <app-results [project]="p.id" />
+
+      <section class="block danger-zone" aria-labelledby="borrar-t">
+        <div class="block-head"><h2 id="borrar-t">Borrar proyecto</h2></div>
+        <div class="danger-row">
+          <p>Borra el proyecto con su galería, secciones, decisiones y resultados. No se puede deshacer.</p>
+          <app-confirm label="Borrar proyecto" question="¿Borrar este proyecto y todo su contenido?" (confirmed)="remove()" />
+        </div>
+      </section>
+    }
+  }
+}

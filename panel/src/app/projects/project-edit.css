@@ -1,0 +1,9 @@
+.crumb{display:inline-block;font-size:14px;color:var(--soft);margin-bottom:4px}
+.page-skel{padding-top:40px}
+.jump{position:sticky;top:61px;z-index:4;display:flex;gap:4px;overflow-x:auto;background:var(--paper);border-bottom:1px solid var(--hair);margin:-28px 0 28px;padding:8px 0}
+.jump a{font-size:14px;text-decoration:none;color:var(--soft);padding:4px 10px;border-radius:3px;white-space:nowrap}
+.jump a:hover{color:var(--ink);background:var(--tint)}
+.danger-zone .block-head{border-bottom-color:var(--danger)}
+.danger-zone h2{color:var(--danger)}
+.danger-row{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:15px;color:var(--soft)}
+@media (max-width:900px){.jump{top:0;position:static}}

@@ -25,6 +25,7 @@
               }
             ],
             "styles": [
+              "@fontsource-variable/archivo/wdth.css",
               "src/styles.css"
             ],
             "baseHref": "/panel/"

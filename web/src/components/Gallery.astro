@@ -1,0 +1,71 @@
+---
+import Icon from "./Icon.astro";
+import { galleryData, mediaUrl, type ProjectImage } from "../lib/api";
+
+interface Props {
+  images: ProjectImage[];
+  title: string;
+  slug: string;
+}
+
+const { images, title, slug } = Astro.props;
+const many = images.length > 1;
+---
+
+<section class="gallery" data-gallery data-slides={galleryData(images)} aria-roledescription="carrusel" aria-label={`Capturas de ${title}`}>
+  <div class="gallery-track" tabindex={many ? 0 : undefined}>
+    {images.map((image, i) => (
+      <figure class="slide" aria-roledescription="diapositiva" aria-label={`${i + 1} de ${images.length}`}>
+        <button type="button" class="slide-zoom" data-zoom={i} aria-label={`Ampliar: ${image.alt}`}>
+          <img
+            src={mediaUrl(image.url)}
+            alt={image.alt}
+            width={image.width}
+            height={image.height}
+            loading={i === 0 ? "eager" : "lazy"}
+            decoding="async"
+            style={i === 0 ? `view-transition-name: media-${slug}` : undefined}
+          />
+        </button>
+      </figure>
+    ))}
+  </div>
+  <div class="gallery-bar">
+    <p class="gallery-caption" aria-live="polite">{images[0].caption || images[0].alt}</p>
+    {many && (
+      <div class="gallery-nav">
+        <button type="button" class="icon-btn" data-step="-1" aria-label="Imagen anterior"><Icon name="prev" /></button>
+        <span class="count"><b>1</b> / {images.length}</span>
+        <button type="button" class="icon-btn" data-step="1" aria-label="Imagen siguiente"><Icon name="next" /></button>
+      </div>
+    )}
+  </div>
+</section>
+
+<script>
+  const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+
+  document.querySelectorAll<HTMLElement>("[data-gallery]").forEach((gallery) => {
+    const track = gallery.querySelector<HTMLElement>(".gallery-track")!;
+    const slides: { caption: string }[] = JSON.parse(gallery.dataset.slides!);
+    const current = gallery.querySelector(".count b");
+    const caption = gallery.querySelector(".gallery-caption")!;
+    let shown = 0;
+
+    const update = () => {
+      const i = Math.round(track.scrollLeft / track.clientWidth);
+      if (i === shown) return;
+      shown = i;
+      if (current) current.textContent = String(i + 1);
+      caption.textContent = slides[i].caption;
+    };
+    track.addEventListener("scroll", update, { passive: true });
+
+    gallery.querySelectorAll<HTMLButtonElement>("[data-step]").forEach((button) =>
+      button.addEventListener("click", () => {
+        const next = (shown + Number(button.dataset.step) + slides.length) % slides.length;
+        track.scrollTo({ left: next * track.clientWidth, behavior: smooth() });
+      }),
+    );
+  });
+</script>

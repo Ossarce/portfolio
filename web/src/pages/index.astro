@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
-import { getProfile, getProjects, mediaUrl } from "../lib/api";
+import Icon from "../components/Icon.astro";
+import { galleryData, getProfile, getProjects, mediaUrl } from "../lib/api";
 import { diagramFor } from "../lib/diagrams";
 
 const [profile, projects] = await Promise.all([getProfile(), getProjects()]);
@@ -19,7 +20,7 @@ const Diagram = featured ? diagramFor(featured.slug) : null;
     {featured && (
       <section class="block" aria-labelledby="caso">
         <div class="sheet-head">
-          <h2 id="caso">{featured.title}</h2>
+          <h2 id="caso"><span style={`view-transition-name: title-${featured.slug}`}>{featured.title}</span></h2>
           <span>Caso de estudio · privado</span>
         </div>
         <ul class="feat">
@@ -43,15 +44,22 @@ const Diagram = featured ? diagramFor(featured.slug) : null;
           const cover = mediaUrl(project.cover);
           return (
             <li>
-              {cover ? (
-                <a class="thumb" href={href} tabindex="-1" aria-hidden="true">
-                  <img src={cover} alt="" width="720" height="480" loading="lazy" decoding="async" />
-                </a>
-              ) : (
-                <div class="thumb pending-shot" aria-hidden="true" />
-              )}
+              <div class="thumb-wrap" data-slides={galleryData(project.images)}>
+                {cover ? (
+                  <a class="thumb" href={href} tabindex="-1" aria-hidden="true">
+                    <img src={cover} alt="" width="720" height="480" loading="lazy" decoding="async" style={`view-transition-name: media-${project.slug}`} />
+                  </a>
+                ) : (
+                  <div class="thumb pending-shot" aria-hidden="true" />
+                )}
+                {project.images.length > 0 && (
+                  <button type="button" class="icon-btn zoom-btn" data-zoom="0" aria-label={`Ampliar capturas de ${project.title}`}>
+                    <Icon name="expand" />
+                  </button>
+                )}
+              </div>
               <div>
-                <h3 class="pname"><a href={href}>{project.title}</a></h3>
+                <h3 class="pname"><a href={href} style={`view-transition-name: title-${project.slug}`}>{project.title}</a></h3>
                 <p>{project.summary}</p>
                 <p class="pstack">{project.technologies.join(" · ")}</p>
               </div>

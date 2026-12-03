@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import Gallery from "../../components/Gallery.astro";
 import "../../styles/project.css";
 import { getProfile, getProject, getProjects, mediaUrl, paragraphs } from "../../lib/api";
 import { diagramFor } from "../../lib/diagrams";
@@ -37,7 +38,7 @@ const contact = profile.email
     <div class="wrap">
       <section class="intro">
         {isCase && <div class="partline"><span>Caso de estudio · privado y anonimizado</span></div>}
-        <h1>{project.title}</h1>
+        <h1><span style={`view-transition-name: title-${project.slug}`}>{project.title}</span></h1>
         <p>{project.intro || project.summary}</p>
         {(project.live_url || project.repo_url) && (
           <p class="links">
@@ -48,7 +49,11 @@ const contact = profile.email
         {!isCase && project.highlights.length > 0 && (
           <ul class="feat highlights">{project.highlights.map((item) => <li>{item}</li>)}</ul>
         )}
-        {cover && <img class="cover" src={cover} alt={project.cover_alt} width="1440" height="960" />}
+        {project.images.length > 0 ? (
+          <Gallery images={project.images} title={project.title} slug={project.slug} />
+        ) : (
+          cover && <img class="cover" src={cover} alt={project.cover_alt} width="1440" height="960" style={`view-transition-name: media-${project.slug}`} />
+        )}
       </section>
     </div>
 

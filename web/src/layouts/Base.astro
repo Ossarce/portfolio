@@ -1,6 +1,7 @@
 ---
 import "@fontsource-variable/archivo/wdth.css";
 import "../styles/sheet.css";
+import Icon from "../components/Icon.astro";
 import type { Profile } from "../lib/api";
 
 interface Props {
@@ -62,7 +63,21 @@ const year = new Date().getFullYear();
       </div>
     </footer>
 
+    <dialog class="lightbox" aria-label="Imagen ampliada">
+      <figure><img alt="" /><figcaption></figcaption></figure>
+      <div class="lightbox-bar">
+        <button type="button" class="icon-btn lb-prev" aria-label="Imagen anterior"><Icon name="prev" /></button>
+        <span class="count"></span>
+        <button type="button" class="icon-btn lb-next" aria-label="Imagen siguiente"><Icon name="next" /></button>
+        <button type="button" class="icon-btn lb-close" aria-label="Cerrar"><Icon name="close" /></button>
+      </div>
+    </dialog>
+
     <script>
+      import { setupLightbox } from "../lib/lightbox";
+
+      setupLightbox();
+
       const root = document.documentElement;
       const buttons = document.querySelectorAll<HTMLButtonElement>(".theme button");
 

@@ -17,6 +17,14 @@ export type Profile = {
   open_to_freelance: boolean;
 };
 
+export type ProjectImage = {
+  url: string;
+  width: number;
+  height: number;
+  alt: string;
+  caption: string;
+};
+
 export type ProjectSummary = {
   slug: string;
   title: string;
@@ -26,6 +34,7 @@ export type ProjectSummary = {
   technologies: string[];
   cover: string | null;
   cover_alt: string;
+  images: ProjectImage[];
 };
 
 export type Project = ProjectSummary & {
@@ -55,6 +64,9 @@ export const getProjects = () => get<ProjectSummary[]>("projects/");
 export const getProject = (slug: string) => get<Project>(`projects/${slug}/`);
 
 export const mediaUrl = (path: string | null) => (path ? `${MEDIA_BASE}${path}` : null);
+
+export const galleryData = (images: ProjectImage[]) =>
+  JSON.stringify(images.map((i) => ({ src: mediaUrl(i.url), alt: i.alt, caption: i.caption || i.alt })));
 
 export const paragraphs = (text: string) =>
   text

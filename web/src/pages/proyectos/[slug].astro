@@ -80,7 +80,7 @@ const number = (id: string) => toc.findIndex((item) => item.id === id) + 1;
           <div class="sheet-head"><h2 id="h-arquitectura">Arquitectura</h2><span>{number("arquitectura")}</span></div>
           <figure>
             <Diagram />
-            <figcaption><span>Arquitectura simplificada{isCase && " y anonimizada"}.</span></figcaption>
+            <figcaption><span>{isCase ? "Esquema conceptual; no representa la implementación real." : "Arquitectura simplificada."}</span></figcaption>
           </figure>
         </section>
       )}

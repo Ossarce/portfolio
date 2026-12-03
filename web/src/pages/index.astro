@@ -30,7 +30,7 @@ const Diagram = featured ? diagramFor(featured.slug) : null;
         <figure>
           {Diagram && <Diagram compact />}
           <figcaption>
-            <span>Arquitectura simplificada y anonimizada.</span>
+            {Diagram && <span>Esquema conceptual; no representa la implementación real.</span>}
             <a href={`/proyectos/${featured.slug}/`}>Leer el caso completo →</a>
           </figcaption>
         </figure>

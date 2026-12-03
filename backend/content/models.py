@@ -6,6 +6,7 @@ class Profile(models.Model):
     role = models.CharField("rol", max_length=80)
     headline = models.CharField("titular", max_length=160)
     intro = models.TextField("bajada")
+    about = models.TextField("sobre mí", blank=True)
     location = models.CharField("ubicación", max_length=80, blank=True)
     email = models.EmailField("correo de contacto", blank=True)
     github_url = models.URLField("GitHub", blank=True)

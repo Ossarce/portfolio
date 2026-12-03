@@ -37,6 +37,14 @@ h3{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
 ul.feat{list-style:none;font-size:16px;line-height:1.5;display:grid;grid-template-columns:1fr 1fr;gap:6px 32px;margin-bottom:24px}
 ul.feat li{padding-left:16px;position:relative}
 ul.feat li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;background:var(--accent)}
+.block strong,.intro strong{font-weight:650;color:var(--ink)}
+ul.points{list-style:none;display:grid;gap:8px;max-width:68ch;font-size:17px;line-height:1.55}
+ul.points li{position:relative;padding-left:18px}
+ul.points li::before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;background:var(--accent)}
+p + ul.points,ul.points + p,ul.points + ul.points{margin-top:14px}
+.about{display:grid;gap:14px;max-width:62ch}
+.about p,.about ul.points{font-size:18px;line-height:1.6}
+.about p + p,.about p + ul.points,.about ul.points + p{margin-top:0}
 
 figure{border:1px solid var(--hair);background:var(--surface);padding:18px 20px 12px}
 figcaption{font-size:14px;color:var(--soft);margin-top:8px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}

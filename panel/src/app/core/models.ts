@@ -75,6 +75,7 @@ export interface Profile {
   role: string;
   headline: string;
   intro: string;
+  about: string;
   location: string;
   email: string;
   github_url: string;

@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TextEditor } from './core/text-editor';
 import { Api, Errors, errorsOf, formError } from './core/api';
 import { Profile as ProfileData } from './core/models';
 
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [FormsModule, TextEditor],
   template: `
     <header class="page-head">
       <h1>Perfil</h1>
@@ -38,8 +39,14 @@ import { Profile as ProfileData } from './core/models';
           <label class="field">
             <span>Bajada</span>
             <textarea name="intro" [(ngModel)]="draft.intro" rows="4" required [attr.aria-invalid]="!!error('intro')"></textarea>
+            <span class="hint">También es la descripción que muestran Google y LinkedIn al compartir el sitio.</span>
             @if (error('intro')) { <span class="err">{{ error('intro') }}</span> }
           </label>
+          <div class="field">
+            <span>Sobre mí <em>· opcional; si está vacío, la sección no aparece</em></span>
+            <app-text-editor [(value)]="draft.about" label="Sobre mí" [rows]="10" [invalid]="!!error('about')" />
+            @if (error('about')) { <span class="err">{{ error('about') }}</span> }
+          </div>
           <div class="grid-2">
             <label class="field">
               <span>Ubicación <em>· opcional</em></span>

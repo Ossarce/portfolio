@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import Icon from "../components/Icon.astro";
+import RichText from "../components/RichText.astro";
 import { galleryData, getProfile, getProjects, mediaUrl } from "../lib/api";
 import { diagramFor } from "../lib/diagrams";
 
@@ -69,5 +70,12 @@ const Diagram = featured ? diagramFor(featured.slug) : null;
         })}
       </ol>
     </section>
+
+    {profile.about && (
+      <section class="block" id="sobre-mi" aria-labelledby="h-sobre-mi">
+        <div class="sheet-head"><h2 id="h-sobre-mi">Sobre mí</h2></div>
+        <div class="about"><RichText text={profile.about} /></div>
+      </section>
+    )}
   </main>
 </Base>

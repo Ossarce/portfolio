@@ -28,12 +28,13 @@ def test_perfil_sin_cargar_responde_404(client):
 
 
 def test_perfil_es_publico(client):
-    Profile.objects.create(name="Esteban", role="Software engineer", headline="Hola", intro="Bajada")
+    Profile.objects.create(name="Esteban", role="Software engineer", headline="Hola", intro="Bajada", about="Sobre mí")
 
     response = client.get("/api/public/profile/")
 
     assert response.status_code == 200
     assert response.json()["name"] == "Esteban"
+    assert response.json()["about"] == "Sobre mí"
 
 
 def test_perfil_es_unico():

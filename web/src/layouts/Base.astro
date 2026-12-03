@@ -40,6 +40,7 @@ const year = new Date().getFullYear();
         <a class="mast" href="/">{profile.name.toUpperCase()}<small>{profile.role}</small></a>
         <nav aria-label="Principal">
           <a href="/#proyectos">Proyectos</a>
+          {profile.about && <a href="/#sobre-mi">Sobre mí</a>}
           <a href="#contacto">Contacto</a>
           <div class="theme" role="group" aria-label="Tema">
             <button type="button" data-mode="auto" aria-pressed="true">Auto</button>

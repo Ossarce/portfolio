@@ -42,9 +42,13 @@ cd panel && npm install && npm start
 
 Variables de producción: [`deploy/env.production.example`](deploy/env.production.example).
 
+El panel usa la sesión de Django: entra cualquier usuario `staff` (`python manage.py createsuperuser`).
+
 ## Deploy
 
 DOM Cloud. El primer deploy se hace pegando [`deploy/domcloud.yml`](deploy/domcloud.yml) al crear el sitio; desde ahí, cada push a `main` con `Tests` en verde despliega solo.
+
+**Publicar** en el panel dispara el workflow `Publish`, que recompila solo el sitio. Necesita `GITHUB_TOKEN` (token fino del repo con permiso *Contents: write*) y `GITHUB_REPO` en `backend/.env`.
 
 ## Tests
 

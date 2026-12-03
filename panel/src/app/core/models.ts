@@ -92,7 +92,11 @@ export interface Change {
   label: string;
   project_id: number | null;
   project_title: string;
+  object_id?: number | null;
   fields: Record<string, [unknown, unknown]>;
+  undoable?: boolean;
+  reverted_at?: string | null;
+  reverted_by?: string | null;
 }
 
 export interface PublishEvent {
@@ -108,6 +112,7 @@ export interface PublishHistory {
   configured: boolean;
   pending: Change[];
   events: PublishEvent[];
+  reverted?: Change[];
 }
 
 export const KIND_LABEL: Record<Project['kind'], string> = {

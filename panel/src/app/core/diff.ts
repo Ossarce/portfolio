@@ -37,11 +37,19 @@ export function wordDiff(before: string, after: string): Piece[] | null {
 }
 
 export function listDiff(before: unknown[], after: unknown[]) {
-  const key = (item: unknown) => JSON.stringify(item);
-  const old = new Set(before.map(key));
-  const now = new Set(after.map(key));
-  return {
-    added: after.filter((item) => !old.has(key(item))),
-    removed: before.filter((item) => !now.has(key(item))),
-  };
+  function excess(items: unknown[], reference: unknown[]) {
+    const counts = new Map<string, number>();
+    for (const item of reference) {
+      const key = JSON.stringify(item);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return items.filter((item) => {
+      const key = JSON.stringify(item);
+      const count = counts.get(key) ?? 0;
+      if (!count) return true;
+      counts.set(key, count - 1);
+      return false;
+    });
+  }
+  return { added: excess(after, before), removed: excess(before, after) };
 }

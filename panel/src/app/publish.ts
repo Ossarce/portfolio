@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeItem } from './change';
-import { Api } from './core/api';
+import { Api, errorsOf, formError } from './core/api';
 import { Change, PublishEvent, PublishHistory, when } from './core/models';
 import { Publishing } from './publishing';
 
@@ -10,19 +11,40 @@ const BUILD_MINUTES = 10;
 type Status = { text: string; tone: 'ok' | 'wait' | 'fail' | 'unknown'; hint?: string };
 
 function group(changes: Change[]) {
-  const groups = new Map<string, Change[]>();
+  const groups = new Map<string, { key: string; name: string; projectId: number | null; items: Change[] }>();
   for (const change of changes) {
-    const name = change.project_title || (change.kind === 'profile' ? 'Perfil' : change.kind === 'experience' ? 'Experiencia' : 'General');
-    groups.set(name, [...(groups.get(name) ?? []), change]);
+    const key = change.project_id !== null ? `project:${change.project_id}` : `scope:${change.kind === 'profile' || change.kind === 'experience' ? change.kind : 'general'}`;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.items.push(change);
+    } else {
+      const name = change.project_title || (change.project_id !== null ? `Proyecto #${change.project_id}` : change.kind === 'profile' ? 'Perfil' : change.kind === 'experience' ? 'Experiencia' : 'General');
+      groups.set(key, { key, name, projectId: change.project_id, items: [change] });
+    }
   }
-  return [...groups].map(([name, items]) => ({ name, items }));
+  const counts = new Map<string, number>();
+  for (const { name } of groups.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...groups.values()].map((g) => ({ ...g, name: g.projectId !== null && counts.get(g.name)! > 1 ? `${g.name} (#${g.projectId})` : g.name }));
 }
 
 @Component({
   selector: 'app-publish',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ChangeItem],
+  imports: [ChangeItem, NgTemplateOutlet],
   template: `
+    <ng-template #groups let-items let-allowUndo="allowUndo">
+      @for (g of items; track g.key) {
+        <div class="change-group">
+          <h3>{{ g.name }}</h3>
+          @for (change of g.items; track change.id) {
+            <app-change [change]="change" [allowUndo]="!!allowUndo"
+              [undoBusy]="publishing.reverting() === change.id"
+              [undoBlocked]="publishing.reverting() !== null || publishing.state() === 'sending'"
+              (undoRequested)="undo(change)" />
+          }
+        </div>
+      }
+    </ng-template>
     <header class="page-head">
       <h1>Publicaciones</h1>
       <p class="meta">Publicar recompila el sitio con lo guardado en el panel. Tarda uno o dos minutos.</p>
@@ -38,13 +60,15 @@ function group(changes: Change[]) {
         <section class="block" aria-labelledby="pendiente-t">
           <div class="block-head">
             <h2 id="pendiente-t">Pendiente de publicar</h2>
-            <p>{{ pending().length ? pending().length + (pending().length === 1 ? ' cambio' : ' cambios') + ' que el sitio todavía no muestra' : 'Nada pendiente' }}</p>
+            <p>{{ pending().length ? pending().length + (pending().length === 1 ? ' cambio' : ' cambios') + ' sin enviar desde el panel' : 'Nada pendiente' }}</p>
           </div>
+          <div role="status" aria-live="polite">{{ undoMessage() }}</div>
+          @if (undoError()) { <p class="form-error" role="alert">{{ undoError() }}</p> }
           @if (pending().length) {
-            @for (g of pendingGroups(); track g.name) {
-              <h3>{{ g.name }}</h3>
-              @for (change of g.items; track change.id) { <app-change [change]="change" /> }
+            @if (hasUndoLimitations()) {
+              <p class="hint">Solo se pueden revertir los cambios que guardaron los datos necesarios. No se restauran borrados ni archivos.</p>
             }
+            <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: pendingGroups(), allowUndo: true }" />
             <div class="form-actions publish-row">
               <button type="button" class="btn primary" (click)="publishing.publish()" [disabled]="!publishing.canPublish() || !history()?.configured" [attr.aria-busy]="publishing.state() === 'sending'">
                 {{ publishing.state() === 'sending' ? 'Publicando…' : 'Publicar estos cambios' }}
@@ -60,20 +84,34 @@ function group(changes: Change[]) {
             <h2 id="historial-t">Historial</h2>
             <p>Las últimas 20 publicaciones</p>
           </div>
-          @if (history()?.events?.length) {
+          @if (events().length) {
             <ol class="events">
-              @for (event of history()!.events; track event.id; let first = $first) {
+              @for (entry of events(); track entry.event.id; let first = $first) {
+                @let event = entry.event;
                 <li>
                   <details [attr.open]="first ? '' : null">
                     <summary>
                       <span class="when">{{ when(event.created_at) }}</span>
-                      <span class="count">{{ event.changes.length }} {{ event.changes.length === 1 ? 'cambio' : 'cambios' }}{{ event.user ? ' · ' + event.user : '' }}</span>
+                      <span class="count">
+                        {{ event.changes.length }} {{ event.changes.length === 1 ? 'cambio' : 'cambios' }}
+                        @if (event.user) { · {{ event.ok ? 'Publicado por' : 'Intento de' }} {{ event.user }} }
+                      </span>
                       @if (statusOf(event); as s) { <span class="state" [attr.data-tone]="s.tone">{{ s.text }}</span> }
                       <svg class="chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                      @if (entry.groups.length) {
+                        <span class="targets">
+                          @for (g of entry.groups; track g.key; let last = $last) {
+                            <span>{{ g.name }}: {{ g.items.length }}{{ last ? '' : ' · ' }}</span>
+                          }
+                        </span>
+                      }
                     </summary>
                     @if (statusOf(event).hint) { <p class="hint event-hint">{{ statusOf(event).hint }}</p> }
-                    @for (change of event.changes; track change.id) { <app-change [change]="change" /> }
-                    @empty { <p class="hint event-hint">Sin cambios registrados: se publicó para recompilar el sitio.</p> }
+                    @if (entry.groups.length) {
+                      <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: entry.groups }" />
+                    } @else {
+                      <p class="hint event-hint">{{ event.ok ? 'No se registraron cambios en esta publicación.' : 'El intento falló y no consumió los cambios pendientes.' }}</p>
+                    }
                   </details>
                 </li>
               }
@@ -82,12 +120,21 @@ function group(changes: Change[]) {
             <div class="empty"><strong>Todavía no has publicado desde el panel.</strong> Usa «Publicar» cuando termines de editar.</div>
           }
         </section>
+        @if (revertedGroups().length) {
+          <section class="block" aria-labelledby="revertidos-t">
+            <div class="block-head">
+              <h2 id="revertidos-t">Cambios revertidos</h2>
+              <p>Últimos 20 cambios que se deshicieron antes de enviarlos.</p>
+            </div>
+            <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: revertedGroups() }" />
+          </section>
+        }
       }
     }
   `,
   styles: `
-    h3{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);margin:18px 0 2px}
-    h3:first-of-type{margin-top:0}
+    .change-group{margin-top:14px}
+    .change-group h3{font-size:14px;font-weight:700;margin:0;padding:0 4px 4px;overflow-wrap:anywhere}
     .publish-row{margin-top:18px}
     .events{list-style:none;border-top:1px solid var(--hair)}
     .events > li{border-bottom:1px solid var(--hair)}
@@ -100,6 +147,8 @@ function group(changes: Change[]) {
     .events details[open] > summary .chev{transform:rotate(90deg)}
     @media (prefers-reduced-motion:reduce){.chev{transition:none}}
     .count{color:var(--soft);font-size:14px}
+    .targets{grid-column:1 / -1;display:flex;flex-wrap:wrap;column-gap:.3em;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+    .targets span{min-width:0}
     .state{font-size:12px;font-weight:600;letter-spacing:.03em;padding:2px 8px;border-radius:3px;white-space:nowrap}
     .state[data-tone=ok]{background:var(--accent);color:var(--accent-ink)}
     .state[data-tone=wait]{border:1px dashed var(--soft);color:var(--soft)}
@@ -107,10 +156,10 @@ function group(changes: Change[]) {
     .state[data-tone=unknown]{border:1px solid var(--hair);color:var(--soft)}
     .event-hint{padding:10px 4px}
     .events details{padding-bottom:6px}
-    .events details > app-change:last-child ::ng-deep details{border-bottom:0}
+
     code{font-size:14px}
     .form-error{margin-bottom:20px}
-    @media (max-width:760px){.events summary{grid-template-columns:1fr auto 16px}.count{grid-column:1 / -1;order:3}}
+    @media (max-width:760px){.events summary{grid-template-columns:minmax(0,1fr) auto 16px;gap:4px 10px}.count{grid-column:1 / -1;order:3}.targets{order:4}}
   `,
 })
 export default class Publish {
@@ -120,7 +169,12 @@ export default class Publish {
   protected readonly status = signal<'loading' | 'ready' | 'error'>('loading');
   protected readonly history = signal<PublishHistory | null>(null);
   protected readonly pending = computed(() => this.history()?.pending ?? []);
+  protected readonly hasUndoLimitations = computed(() => this.pending().some((change) => !change.undoable));
   protected readonly pendingGroups = computed(() => group(this.pending()));
+  protected readonly events = computed(() => (this.history()?.events ?? []).map((event) => ({ event, groups: group(event.changes) })));
+  protected readonly revertedGroups = computed(() => group(this.history()?.reverted ?? []));
+  protected readonly undoMessage = signal('');
+  protected readonly undoError = signal('');
   private readonly builtAt = signal<Date | null>(null);
   private readonly now = signal(Date.now());
 
@@ -145,6 +199,19 @@ export default class Publish {
       this.status.set('error');
     }
     this.loadBuild();
+  }
+
+  protected async undo(change: Change) {
+    this.undoMessage.set('');
+    this.undoError.set('');
+    try {
+      if (await this.publishing.undo(change.id)) {
+        this.undoMessage.set('Cambio revertido. Ya no está pendiente de publicar.');
+        await this.load();
+      }
+    } catch (error) {
+      this.undoError.set(formError(errorsOf(error)) ?? 'No se pudo revertir este cambio.');
+    }
   }
 
   private async loadBuild() {

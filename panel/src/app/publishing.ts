@@ -9,7 +9,8 @@ export class Publishing {
   readonly state = signal<'idle' | 'sending' | 'sent' | 'error'>('idle');
   readonly message = signal('');
   readonly attempts = signal(0);
-  readonly canPublish = computed(() => this.changes.pending() && this.state() !== 'sending');
+  readonly reverting = signal<number | null>(null);
+  readonly canPublish = computed(() => this.changes.pending() && this.state() !== 'sending' && this.reverting() === null);
 
   async publish() {
     if (!this.canPublish()) return;
@@ -27,6 +28,18 @@ export class Publishing {
       this.message.set(`No se pudo publicar. ${formError(errorsOf(error)) ?? ''}`.trim());
     } finally {
       this.attempts.update((n) => n + 1);
+    }
+  }
+
+  async undo(id: number) {
+    if (this.state() === 'sending' || this.reverting() !== null) return false;
+    this.reverting.set(id);
+    try {
+      await this.api.post(`admin/publish/changes/${id}/undo/`);
+      await this.api.refreshChanges();
+      return true;
+    } finally {
+      this.reverting.set(null);
     }
   }
 

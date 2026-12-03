@@ -20,4 +20,8 @@ describe('listDiff', () => {
   it('separa elementos agregados y quitados', () => {
     expect(listDiff(['Django', 'Astro'], ['Django', 'Angular'])).toEqual({ added: ['Angular'], removed: ['Astro'] });
   });
+
+  it('distingue una copia repetida de las que ya existían', () => {
+    expect(listDiff(['Uno', 'Uno'], ['Uno'])).toEqual({ added: [], removed: ['Uno'] });
+  });
 });

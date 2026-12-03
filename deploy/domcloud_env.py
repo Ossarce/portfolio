@@ -25,6 +25,8 @@ def main(domain, database, username, password):
         f"DJANGO_ALLOWED_HOSTS={domain}",
         f"DJANGO_CSRF_TRUSTED_ORIGINS=https://{domain}",
         f"DATABASE_URL='{database_url}'",
+        "GITHUB_TOKEN=",
+        "GITHUB_REPO=Ossarce/portfolio",
     ])
     write_once(ROOT / "web" / ".env.production", [f"API_URL=https://{domain}"])
 

@@ -14,6 +14,9 @@ def health(request):
 urlpatterns = [
     path("api/health/", health, name="health"),
     path("api/public/", include("content.urls")),
+    path("api/auth/", include("accounts.urls")),
+    path("api/admin/", include("content.admin_urls")),
+    path("api/admin/publish/", include("publishing.urls")),
 ]
 
 if settings.DEBUG:

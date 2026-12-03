@@ -1,0 +1,18 @@
+---
+import type { Project } from "../lib/api";
+
+interface Props {
+  options: Project["decisions"][number]["options"];
+}
+
+const { options } = Astro.props;
+---
+
+<div class="opts">
+  {options.map((option) => (
+    <div class:list={["opt", { chosen: option.chosen }]}>
+      <h3>{option.label}{option.chosen && " · elegida"}</h3>
+      <ul>{option.points.map((point) => <li>{point}</li>)}</ul>
+    </div>
+  ))}
+</div>

@@ -1,4 +1,5 @@
 .partline{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--soft);margin-bottom:14px}
+.project-summary-mobile,.intro-more,.toc-mobile,.project-media > summary,.decision-choice,.decision-options > summary{display:none}
 .toc{display:block;position:sticky;top:0;z-index:2;background:var(--paper);border-bottom:1px solid var(--hair)}
 .toc ol{list-style:none;display:flex;gap:4px;overflow-x:auto;font-size:15px}
 .toc a{display:flex;gap:8px;padding:12px 12px 10px;text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent}
@@ -10,10 +11,11 @@
 .intro ul.points{font-size:18px;color:var(--soft);margin-top:18px}
 .links{display:flex;gap:20px;margin-top:18px;font-size:15px;font-weight:600}
 .links a{color:var(--accent)}
+@media (min-width:761px){.project-intro-desktop:has(> p:last-child) + .links{margin-top:12px}}
 
 .cover{display:block;width:100%;height:auto;border:1px solid var(--hair);border-radius:3px;margin-top:28px}
 
-.decision{border:1px solid var(--hair);margin-bottom:20px;background:var(--surface)}
+.decision{display:flex;flex-direction:column;border:1px solid var(--hair);margin-bottom:20px;background:var(--surface)}
 .decision header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:14px 18px;border-bottom:1px solid var(--hair)}
 .decision header strong{font-stretch:90%;font-size:20px}
 .decision header span{font-size:14px;color:var(--soft);white-space:nowrap}
@@ -25,15 +27,40 @@
 .decision li{padding-left:14px;position:relative;margin-bottom:6px}
 .decision li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;background:var(--soft)}
 .decision .opt.chosen li::before{background:var(--accent)}
-.decision .why{max-width:none;border-top:1px solid var(--hair);padding:14px 18px;font-size:15px;line-height:1.5}
+.decision .why{order:1;max-width:none;margin-top:0;border-top:1px solid var(--hair);padding:14px 18px;font-size:15px;line-height:1.5}
 
 .stack{display:flex;flex-wrap:wrap;gap:8px;list-style:none}
 .stack li{border:1px solid var(--hair);padding:4px 10px;font-size:14px}
 
 
 @media (max-width:760px){
+  .project-intro{padding-block:24px 22px}
+  .project-intro .project-summary-mobile{display:block;margin-top:12px}
+  .project-intro-desktop,.project-intro .project-highlights-desktop,.toc{display:none}
+  .project-intro .links{flex-wrap:wrap;gap:4px 16px;margin-top:4px}
+  .project-intro .links a{display:inline-flex;align-items:center;min-height:44px}
+  .intro-more,.toc-mobile{display:block}
+  .toc-mobile,.intro-more,.project-media{border-top:1px solid var(--hair);margin-top:0}
+  .toc-mobile{margin-top:14px}
+  .project-media > summary,.decision-options > summary{display:list-item}
+  .project-intro details > summary,.decision-options > summary{min-height:44px;padding:12px 4px;color:var(--accent);font-weight:650;cursor:pointer}
+  .project-intro details > summary:focus-visible,.decision-options > summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .toc-mobile nav{display:block}
+  .toc-mobile ol{list-style:none;padding:0 0 6px 16px}
+  .toc-mobile a{display:flex;align-items:center;min-height:44px}
+  .intro-more[open],.project-media[open]{padding-bottom:12px}
+  .intro-more p:first-of-type,.project-media .gallery,.project-media .cover{margin-top:4px}
+  #resultados td{overflow-wrap:anywhere}
+  #resultados td.num{white-space:normal}
+  .block .sheet-head{flex-direction:row;gap:12px}
   .decision .opts{grid-template-columns:1fr}
   .decision .opt + .opt{border-left:0;border-top:1px solid var(--hair)}
   .decision header{flex-direction:column;gap:2px}
+  .decision header span{display:none}
+  .decision .decision-choice{display:block;padding:12px 18px 0;color:var(--accent);font-size:15px}
+  .decision .why{order:0;border-top:0;padding:8px 18px 12px}
+  .decision .decision-options{border-top:1px solid var(--hair)}
+  .decision .decision-options > summary{padding-inline:18px}
+  .decision .decision-options[open] .opts{border-top:1px solid var(--hair)}
 }
 .intro .highlights{margin:24px 0 0}

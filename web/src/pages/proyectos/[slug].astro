@@ -1,6 +1,7 @@
 ---
 import Base from "../../layouts/Base.astro";
 import Gallery from "../../components/Gallery.astro";
+import DecisionOptions from "../../components/DecisionOptions.astro";
 import "../../styles/project.css";
 import { getProfile, getProject, getProjects, mediaUrl } from "../../lib/api";
 import RichText from "../../components/RichText.astro";
@@ -16,6 +17,8 @@ const [profile, project] = await Promise.all([getProfile(), getProject(slug!)]);
 const Diagram = diagramFor(project.slug);
 const isCase = project.kind === "case_study";
 const cover = mediaUrl(project.cover);
+const introduction = project.intro || project.summary;
+const hasMoreIntro = introduction !== project.summary || (!isCase && project.highlights.length > 0);
 
 const slugify = (text: string) =>
   text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -33,10 +36,11 @@ const number = (id: string) => toc.findIndex((item) => item.id === id) + 1;
 <Base title={`${project.title} · ${profile.name}`} description={project.summary} profile={profile} contactTitle="¿Tienes un sistema parecido entre manos?">
   <main>
     <div class="wrap">
-      <section class="intro">
+      <section class="intro project-intro">
         {isCase && <div class="partline"><span>Caso de estudio · privado y anonimizado</span></div>}
         <h1><span style={`view-transition-name: title-${project.slug}`}>{project.title}</span></h1>
-        <RichText text={project.intro || project.summary} />
+        <p class="project-summary-mobile">{project.summary}</p>
+        <div class="project-intro-desktop"><RichText text={introduction} /></div>
         {(project.live_url || project.repo_url) && (
           <p class="links">
             {project.live_url && <a href={project.live_url}>Ver en vivo →</a>}
@@ -44,12 +48,36 @@ const number = (id: string) => toc.findIndex((item) => item.id === id) + 1;
           </p>
         )}
         {!isCase && project.highlights.length > 0 && (
-          <ul class="feat highlights">{project.highlights.map((item) => <li>{item}</li>)}</ul>
+          <ul class="feat highlights project-highlights-desktop">{project.highlights.map((item) => <li>{item}</li>)}</ul>
         )}
-        {project.images.length > 0 ? (
-          <Gallery images={project.images} title={project.title} slug={project.slug} />
-        ) : (
-          cover && <img class="cover" src={cover} alt={project.cover_alt} width="1440" height="960" style={`view-transition-name: media-${project.slug}`} />
+        {toc.length > 1 && (
+          <details class="toc-mobile">
+            <summary>En esta página</summary>
+            <nav aria-label="En esta página">
+              <ol>
+                {toc.map((item) => <li><a href={`#${item.id}`}>{item.title}</a></li>)}
+              </ol>
+            </nav>
+          </details>
+        )}
+        {hasMoreIntro && (
+          <details class="intro-more">
+            <summary>Más sobre el proyecto</summary>
+            {introduction !== project.summary && <RichText text={introduction} />}
+            {!isCase && project.highlights.length > 0 && (
+              <ul class="feat highlights">{project.highlights.map((item) => <li>{item}</li>)}</ul>
+            )}
+          </details>
+        )}
+        {(project.images.length > 0 || cover) && (
+          <details class="project-media" open data-mobile-disclosure>
+            <summary>{project.images.length > 1 ? `Ver galería · ${project.images.length} capturas` : "Ver captura"}</summary>
+            {project.images.length > 0 ? (
+              <Gallery images={project.images} title={project.title} slug={project.slug} />
+            ) : (
+              cover && <img class="cover" src={cover} alt={project.cover_alt} width="1440" height="960" style={`view-transition-name: media-${project.slug}`} />
+            )}
+          </details>
         )}
       </section>
     </div>
@@ -88,20 +116,20 @@ const number = (id: string) => toc.findIndex((item) => item.id === id) + 1;
       {project.decisions.length > 0 && (
         <section class="block" id="decisiones" aria-labelledby="h-decisiones">
           <div class="sheet-head"><h2 id="h-decisiones">Decisiones</h2><span>{number("decisiones")}</span></div>
-          {project.decisions.map((decision, i) => (
-            <article class="decision">
-              <header><strong>{decision.title}</strong><span>Decisión {i + 1}</span></header>
-              <div class="opts">
-                {decision.options.map((option) => (
-                  <div class:list={["opt", { chosen: option.chosen }]}>
-                    <h3>{option.label}{option.chosen && " · elegida"}</h3>
-                    <ul>{option.points.map((point) => <li>{point}</li>)}</ul>
-                  </div>
-                ))}
-              </div>
-              <p class="why">{decision.rationale}</p>
-            </article>
-          ))}
+          {project.decisions.map((decision, i) => {
+            const chosen = decision.options.find((option) => option.chosen);
+            return (
+              <article class="decision">
+                <header><strong>{decision.title}</strong><span>Decisión {i + 1}</span></header>
+                {chosen && <p class="decision-choice"><strong>Elegida:</strong> {chosen.label}</p>}
+                <p class="why">{decision.rationale}</p>
+                <details class="decision-options" open data-mobile-disclosure>
+                  <summary>Comparar alternativas</summary>
+                  <DecisionOptions options={decision.options} />
+                </details>
+              </article>
+            );
+          })}
         </section>
       )}
 
@@ -131,3 +159,16 @@ const number = (id: string) => toc.findIndex((item) => item.id === id) + 1;
     </div>
   </main>
 </Base>
+
+<script>
+  const phone = window.matchMedia("(max-width: 760px)");
+  const disclosures = document.querySelectorAll<HTMLDetailsElement>("[data-mobile-disclosure]");
+  const sync = () => disclosures.forEach((item) => { item.open = !phone.matches; });
+  sync();
+  phone.addEventListener("change", sync);
+
+  const index = document.querySelector<HTMLDetailsElement>(".toc-mobile");
+  index?.addEventListener("click", (event) => {
+    if (event.target instanceof Element && event.target.closest("a")) index.open = false;
+  });
+</script>

@@ -53,6 +53,11 @@ const reach = profile.email
             <button type="button" data-mode="light" aria-pressed="false">Claro</button>
             <button type="button" data-mode="dark" aria-pressed="false">Oscuro</button>
           </div>
+          <select class="theme-mobile" aria-label="Tema">
+            <option value="auto">Tema: auto</option>
+            <option value="light">Tema: claro</option>
+            <option value="dark">Tema: oscuro</option>
+          </select>
         </nav>
       </div>
     </header>
@@ -102,16 +107,20 @@ const reach = profile.email
 
       const root = document.documentElement;
       const buttons = document.querySelectorAll<HTMLButtonElement>(".theme button");
+      const selector = document.querySelector<HTMLSelectElement>(".theme-mobile");
 
       const apply = (mode: string) => {
         if (mode === "auto") delete root.dataset.theme;
         else root.dataset.theme = mode;
         localStorage.setItem("theme", mode);
         buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+        if (selector) selector.value = mode;
       };
 
       buttons.forEach((b) => b.addEventListener("click", () => apply(b.dataset.mode ?? "auto")));
-      apply(localStorage.getItem("theme") ?? "auto");
+      selector?.addEventListener("change", () => apply(selector.value));
+      const saved = localStorage.getItem("theme");
+      apply(saved === "light" || saved === "dark" ? saved : "auto");
     </script>
   </body>
 </html>

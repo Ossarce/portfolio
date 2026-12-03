@@ -28,5 +28,5 @@ commands:
   - 'python deploy/domcloud_env.py "$DOMAIN" "$DATABASE" "$USERNAME" "$PGPASSWD"'
   - 'cd ~/public_html/backend && .venv/bin/python manage.py migrate --noinput'
   - 'cd ~/public_html/backend && .venv/bin/python manage.py seed_content'
-  - 'cd ~/public_html/web && npm ci && npm run build'
-  - 'cd ~/public_html/panel && npm ci && npm run build'
+  - 'cd ~/public_html/web && npm ci && ~/public_html/deploy/build.sh web'
+  - 'cd ~/public_html/panel && npm ci && ~/public_html/deploy/build.sh panel'

@@ -24,5 +24,7 @@ media/
 # Node / builds
 node_modules/
 dist/
+dist-next/
+dist-prev/
 .astro/
 .angular/

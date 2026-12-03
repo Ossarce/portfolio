@@ -12,28 +12,34 @@ const Diagram = featured ? diagramFor(featured.slug) : null;
 ---
 
 <Base title={`${profile.name} · ${profile.role}`} description={profile.intro} profile={profile}>
-  <main class="wrap">
+  <main class="wrap home">
     <section class="intro">
       <h1>{profile.headline}</h1>
       <p>{profile.intro}</p>
     </section>
 
     {featured && (
-      <section class="block" aria-labelledby="caso">
+      <section class="block featured" aria-labelledby="caso">
         <div class="sheet-head">
           <h2 id="caso"><span style={`view-transition-name: title-${featured.slug}`}>{featured.title}</span></h2>
           <span>Caso de estudio · privado</span>
         </div>
-        <ul class="feat">
-          {featured.highlights.map((item) => <li>{item}</li>)}
-        </ul>
-        <figure>
-          {Diagram && <Diagram compact />}
-          <figcaption>
-            {Diagram && <span>Esquema conceptual; no representa la implementación real.</span>}
-            <a href={`/proyectos/${featured.slug}/`}>Leer el caso completo →</a>
-          </figcaption>
-        </figure>
+        <div class="case-compact">
+          <p>{featured.summary}</p>
+          <a href={`/proyectos/${featured.slug}/`}>Leer el caso completo →</a>
+        </div>
+        <div class="case-expanded">
+          <ul class="feat">
+            {featured.highlights.map((item) => <li>{item}</li>)}
+          </ul>
+          <figure>
+            {Diagram && <Diagram compact />}
+            <figcaption>
+              {Diagram && <span>Esquema conceptual; no representa la implementación real.</span>}
+              <a href={`/proyectos/${featured.slug}/`}>Leer el caso completo →</a>
+            </figcaption>
+          </figure>
+        </div>
       </section>
     )}
 
@@ -59,7 +65,7 @@ const Diagram = featured ? diagramFor(featured.slug) : null;
                   </button>
                 )}
               </div>
-              <div>
+              <div class="project-copy">
                 <h3 class="pname"><a href={href} style={`view-transition-name: title-${project.slug}`}>{project.title}</a></h3>
                 <p>{project.summary}</p>
                 <p class="pstack">{project.technologies.join(" · ")}</p>
@@ -79,3 +85,21 @@ const Diagram = featured ? diagramFor(featured.slug) : null;
     )}
   </main>
 </Base>
+
+<style>
+  .case-compact{display:none}
+  @media (max-width:760px){
+    .home .intro{padding-block:24px 22px}
+    .home .intro p{margin-top:12px}
+    .home > .block{padding-block:26px}
+    .case-expanded,.home .pstack,.home .more,.home .zoom-btn{display:none}
+    .case-compact{display:grid;gap:2px;line-height:1.5}
+    .case-compact a,.home .pname a{display:inline-flex;align-items:center;min-height:44px;width:fit-content}
+    .case-compact a{color:var(--accent);font-weight:700}
+    .home .projects li{grid-template-columns:minmax(0,1fr) clamp(72px,24vw,104px);column-gap:14px;align-items:start}
+    .home .project-copy{grid-column:1;grid-row:1}
+    .home .thumb-wrap{grid-column:2;grid-row:1;margin-top:8px}
+    .home .pname{margin-bottom:0}
+    .home .pname a{text-decoration:underline}
+  }
+</style>

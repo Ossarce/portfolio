@@ -76,3 +76,53 @@ it('muestra cambios al reordenar destacados sin agregar ni quitar textos', async
   expect(detail.querySelector('.removed')?.textContent).toBe('Uno · Dos');
   expect(detail.querySelector('.added')?.textContent).toBe('Dos · Uno');
 });
+
+describe('publicaciones que no llegan', () => {
+  const sent = (id: number, minutesAfterBuild: number, overrides: Partial<PublishEvent> = {}): PublishEvent => ({
+    id, user: 'editor', ok: true, detail: '', changes: [],
+    created_at: new Date(Date.parse('2026-12-03T15:01:00Z') + minutesAfterBuild * 60_000).toISOString(), ...overrides,
+  });
+
+  async function renderEvents(events: PublishEvent[], minutesAfterBuild: number) {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-03T15:01:00Z') + minutesAfterBuild * 60_000 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ built_at: '2026-12-03T15:01:00Z' }) }));
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(Publish);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/admin/publish/').flush({ configured: true, pending: [], events, reverted: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    const retries = () => Array.from(page.querySelectorAll('button')).filter((b) => b.textContent?.trim() === 'Reintentar');
+    return { page, http, retries, fixture };
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('espera la compilación antes de ofrecer el reintento', async () => {
+    const { page, retries } = await renderEvents([sent(2, 1)], 3);
+    expect(page.querySelector('.state')?.textContent).toBe('Compilando…');
+    expect(retries()).toHaveLength(0);
+  });
+
+  it('ofrece reintentar solo la última publicación enviada', async () => {
+    const { page, http, retries } = await renderEvents([sent(4, 3, { ok: false, detail: 'GitHub respondió 500.' }), sent(3, 2), sent(2, 1)], 10);
+    expect(Array.from(page.querySelectorAll('.state'), (s) => s.textContent)).toEqual(['No se envió', 'No llegó al sitio', 'Incluida en la siguiente']);
+    expect(retries()).toHaveLength(1);
+    retries()[0].click();
+    const request = await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/admin/publish/' }));
+    expect(request.request.body).toEqual({ retry: 3 });
+  });
+
+  it('no reenvía si el sitio se compiló mientras tanto', async () => {
+    const { page, http, retries, fixture } = await renderEvents([sent(2, 1)], 10);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ built_at: '2026-12-03T15:07:00Z' }) }));
+    retries()[0].click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(page.querySelector('.state')?.textContent).toBe('En el sitio');
+    });
+    http.expectNone({ method: 'POST', url: '/api/admin/publish/' });
+    expect(retries()).toHaveLength(0);
+  });
+});

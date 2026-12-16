@@ -13,11 +13,19 @@ export class Publishing {
   readonly canPublish = computed(() => this.changes.pending() && this.state() !== 'sending' && this.reverting() === null);
 
   async publish() {
-    if (!this.canPublish()) return;
+    if (this.canPublish()) await this.send({});
+  }
+
+  /** Vuelve a pedir la compilación de una publicación que no llegó al sitio. */
+  async retry(id: number) {
+    if (this.state() !== 'sending' && this.reverting() === null) await this.send({ retry: id });
+  }
+
+  private async send(body: { retry?: number }) {
     this.state.set('sending');
     this.message.set('');
     try {
-      const event = await this.api.post<PublishEvent | null>('admin/publish/');
+      const event = await this.api.post<PublishEvent | null>('admin/publish/', body);
       await this.api.refreshChanges(false);
       this.state.set('sent');
       this.message.set(event

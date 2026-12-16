@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeItem } from './change';
 import { Api, errorsOf, formError } from './core/api';
@@ -6,7 +6,7 @@ import { Change, PublishEvent, PublishHistory, when } from './core/models';
 import { Publishing } from './publishing';
 
 // Más que esto sin que el sitio se recompile significa que la publicación no llegó.
-const BUILD_MINUTES = 10;
+const BUILD_MINUTES = 4;
 
 type Status = { text: string; tone: 'ok' | 'wait' | 'fail' | 'unknown'; hint?: string };
 
@@ -81,7 +81,7 @@ function group(changes: Change[]) {
 
         <section class="block" aria-labelledby="historial-t">
           <div class="block-head">
-            <h2 id="historial-t">Historial</h2>
+            <h2 id="historial-t" #historyTitle tabindex="-1">Historial</h2>
             <p>Las últimas 20 publicaciones</p>
           </div>
           @if (events().length) {
@@ -89,10 +89,11 @@ function group(changes: Change[]) {
               @for (entry of events(); track entry.event.id; let first = $first) {
                 @let event = entry.event;
                 <li>
-                  <details [attr.open]="first ? '' : null">
+                  <details [attr.open]="first || canRetry(event) ? '' : null">
                     <summary>
                       <span class="when">{{ when(event.created_at) }}</span>
                       <span class="count">
+                        @if (event.ok && event.detail) { {{ event.detail }} · }
                         {{ event.changes.length }} {{ event.changes.length === 1 ? 'cambio' : 'cambios' }}
                         @if (event.user) { · {{ event.ok ? 'Publicado por' : 'Intento de' }} {{ event.user }} }
                       </span>
@@ -107,10 +108,19 @@ function group(changes: Change[]) {
                       }
                     </summary>
                     @if (statusOf(event).hint) { <p class="hint event-hint">{{ statusOf(event).hint }}</p> }
+                    @if (canRetry(event)) {
+                      <p class="event-hint retry">
+                        <button type="button" class="btn small" (click)="retry(event)" [disabled]="publishing.reverting() !== null" [attr.aria-busy]="publishing.state() === 'sending'">
+                          {{ publishing.state() === 'sending' ? 'Reintentando…' : 'Reintentar' }}
+                        </button>
+                        @if (publishing.state() === 'error') { <span class="retry-error">{{ publishing.message() }}</span> }
+                        @if (pending().length) { <span class="hint">También publicará lo que tienes pendiente.</span> }
+                      </p>
+                    }
                     @if (entry.groups.length) {
                       <ng-container [ngTemplateOutlet]="groups" [ngTemplateOutletContext]="{ $implicit: entry.groups }" />
                     } @else {
-                      <p class="hint event-hint">{{ event.ok ? 'No se registraron cambios en esta publicación.' : 'El intento falló y no consumió los cambios pendientes.' }}</p>
+                      <p class="hint event-hint">{{ event.ok ? (event.detail ? 'Se volvió a enviar lo ya guardado, sin cambios nuevos.' : 'No se registraron cambios en esta publicación.') : 'El intento falló y no consumió los cambios pendientes.' }}</p>
                     }
                   </details>
                 </li>
@@ -155,6 +165,9 @@ function group(changes: Change[]) {
     .state[data-tone=fail]{background:var(--danger-tint);color:var(--danger)}
     .state[data-tone=unknown]{border:1px solid var(--hair);color:var(--soft)}
     .event-hint{padding:10px 4px}
+    .retry{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-top:0}
+    .retry-error{font-size:14px;color:var(--danger)}
+    h2:focus{outline:none}
     .events details{padding-bottom:6px}
 
     code{font-size:14px}
@@ -177,6 +190,8 @@ export default class Publish {
   protected readonly undoError = signal('');
   private readonly builtAt = signal<Date | null>(null);
   private readonly now = signal(Date.now());
+  private readonly latestSent = computed(() => this.history()?.events.find((event) => event.ok)?.id);
+  private readonly historyTitle = viewChild<ElementRef<HTMLElement>>('historyTitle');
 
   constructor() {
     effect(() => {
@@ -185,7 +200,9 @@ export default class Publish {
     this.load();
     const timer = setInterval(() => {
       this.now.set(Date.now());
-      if (this.history()?.events.some((event) => this.statusOf(event).tone === 'wait')) this.loadBuild();
+      const latest = this.history()?.events.find((event) => event.id === this.latestSent());
+      // Sigue consultando aunque ya figure como no llegada: puede haber esperado detrás de un deploy.
+      if (latest && this.statusOf(latest).tone !== 'ok') this.loadBuild();
     }, 20_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -214,6 +231,21 @@ export default class Publish {
     }
   }
 
+  protected canRetry(event: PublishEvent) {
+    return event.id === this.latestSent() && this.statusOf(event).tone === 'fail';
+  }
+
+  protected async retry(event: PublishEvent) {
+    if (this.publishing.state() === 'sending') return;
+    await this.loadBuild();
+    if (this.canRetry(event)) {
+      await this.publishing.retry(event.id);
+      await this.load();
+    }
+    // Si el botón desaparece, el foco del teclado volvería al inicio de la página.
+    if (!this.canRetry(event)) this.historyTitle()?.nativeElement.focus();
+  }
+
   private async loadBuild() {
     try {
       const response = await fetch('/build.json', { cache: 'no-store' });
@@ -230,11 +262,14 @@ export default class Publish {
     const built = this.builtAt();
     if (!built) return { text: 'Enviada', tone: 'unknown', hint: 'No se pudo leer cuándo se compiló el sitio por última vez.' };
     if (built >= created) return { text: 'En el sitio', tone: 'ok' };
+    if (event.id !== this.latestSent()) {
+      return { text: 'Incluida en la siguiente', tone: 'unknown', hint: 'El sitio aún no se recompila. Sus cambios salen con la publicación más reciente.' };
+    }
     if (this.now() - created.getTime() < BUILD_MINUTES * 60_000) return { text: 'Compilando…', tone: 'wait' };
     return {
       text: 'No llegó al sitio',
       tone: 'fail',
-      hint: 'El sitio no se recompiló después de esta publicación. Revisa el workflow «Publish» en GitHub Actions. Puedes ejecutarlo de nuevo allí sin volver a guardar los cambios.',
+      hint: 'El sitio no se recompiló después de esta publicación. Tus cambios están guardados: reintenta el envío. Si vuelve a fallar, revisa el workflow «Publish» en GitHub Actions.',
     };
   }
 }

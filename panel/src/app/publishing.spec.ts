@@ -60,6 +60,17 @@ describe('Publishing', () => {
     expect(changes.pending()).toBe(true);
   });
 
+  it('reintenta aunque no haya pendientes e ignora un doble clic', async () => {
+    const first = publishing.retry(7);
+    const second = publishing.retry(7);
+    const request = http.expectOne(publishUrl);
+    expect(request.request.body).toEqual({ retry: 7 });
+    request.flush({}, { status: 201, statusText: 'Created' });
+    await respondPending(false);
+    await Promise.all([first, second]);
+    expect(publishing.state()).toBe('sent');
+  });
+
   it('no anuncia una publicación si otra pestaña ya envió los cambios', async () => {
     changes.set(true);
     const request = publishing.publish();

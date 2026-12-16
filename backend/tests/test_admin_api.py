@@ -377,3 +377,68 @@ def test_publicar_respeta_el_limite_diario(api, staff, pending_change, configure
     PublishEvent.objects.bulk_create(PublishEvent(user=staff, ok=True) for _ in range(40))
 
     assert api.post("/api/admin/publish/").status_code == 429
+
+
+@pytest.fixture
+def sent_event(staff):
+    return PublishEvent.objects.create(user=staff, ok=True)
+
+
+def test_reintentar_envia_sin_cambios_pendientes(api, configured, sent_event, monkeypatch):
+    sent = []
+    monkeypatch.setattr(github, "dispatch_publish", lambda: sent.append(True))
+
+    response = api.post("/api/admin/publish/", {"retry": sent_event.id}, format="json")
+
+    assert response.status_code == 201
+    assert sent == [True]
+    assert (response.json()["detail"], response.json()["changes"]) == ("Reintento", [])
+
+
+def test_reintentar_incluye_los_cambios_guardados_despues(api, configured, sent_event, pending_change, monkeypatch):
+    monkeypatch.setattr(github, "dispatch_publish", lambda: None)
+
+    response = api.post("/api/admin/publish/", {"retry": sent_event.id}, format="json")
+
+    assert [change["id"] for change in response.json()["changes"]] == [pending_change.id]
+
+
+def test_reintentar_dos_veces_solo_envia_una(api, configured, sent_event, monkeypatch):
+    sent = []
+    monkeypatch.setattr(github, "dispatch_publish", lambda: sent.append(True))
+
+    assert api.post("/api/admin/publish/", {"retry": sent_event.id}, format="json").status_code == 201
+    assert api.post("/api/admin/publish/", {"retry": sent_event.id}, format="json").status_code == 409
+    assert sent == [True]
+
+
+def test_un_reintento_que_no_se_envia_se_puede_repetir(api, configured, sent_event, monkeypatch):
+    def fail():
+        raise github.PublishError("GitHub respondió 500.")
+
+    monkeypatch.setattr(github, "dispatch_publish", fail)
+    assert api.post("/api/admin/publish/", {"retry": sent_event.id}, format="json").status_code == 502
+
+    monkeypatch.setattr(github, "dispatch_publish", lambda: None)
+    assert api.post("/api/admin/publish/", {"retry": sent_event.id}, format="json").status_code == 201
+
+
+@pytest.mark.parametrize("retry", ["1", True, 999999])
+def test_reintentar_rechaza_publicaciones_invalidas(api, configured, retry, monkeypatch):
+    sent = []
+    monkeypatch.setattr(github, "dispatch_publish", lambda: sent.append(True))
+
+    assert api.post("/api/admin/publish/", {"retry": retry}, format="json").status_code in {400, 409}
+    assert sent == []
+
+
+def test_publicar_con_un_cuerpo_que_no_es_objeto_no_envia(api, configured):
+    assert api.post("/api/admin/publish/", [1], format="json").status_code == 204
+
+
+def test_reintentar_respeta_el_limite_diario(api, staff, configured, monkeypatch):
+    monkeypatch.setattr(github, "dispatch_publish", lambda: None)
+    PublishEvent.objects.bulk_create(PublishEvent(user=staff, ok=True) for _ in range(40))
+    latest = PublishEvent.objects.order_by("-pk").first()
+
+    assert api.post("/api/admin/publish/", {"retry": latest.id}, format="json").status_code == 429

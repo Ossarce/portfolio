@@ -62,11 +62,17 @@ class PublishView(APIView):
                 {"detail": "Publicar no está configurado en este ambiente."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        retry = request.data.get("retry") if isinstance(request.data, dict) else None
+        if retry is not None and not is_latest_sent(retry):
+            return Response(
+                {"detail": "Ya hay una publicación más reciente; el historial está actualizado."},
+                status=status.HTTP_409_CONFLICT,
+            )
         # Bloquea el mismo lote para otros envíos sin incluir ediciones guardadas durante el dispatch.
         pending_ids = list(
             pending_changes().order_by("pk").select_for_update().values_list("pk", flat=True)
         )
-        if not pending_ids:
+        if not pending_ids and retry is None:
             return Response(status=status.HTTP_204_NO_CONTENT)
         today = PublishEvent.objects.filter(ok=True, created_at__gte=timezone.now() - timedelta(days=1)).count()
         if today >= DAILY_LIMIT:
@@ -79,9 +85,17 @@ class PublishView(APIView):
         except github.PublishError as error:
             event = PublishEvent.objects.create(user=request.user, ok=False, detail=str(error))
             return Response(PublishEventSerializer(event).data, status=status.HTTP_502_BAD_GATEWAY)
-        event = PublishEvent.objects.create(user=request.user, ok=True)
+        event = PublishEvent.objects.create(user=request.user, ok=True, detail="Reintento" if retry is not None else "")
         Change.objects.filter(pk__in=pending_ids).update(publish=event)
         return Response(PublishEventSerializer(event).data, status=status.HTTP_201_CREATED)
+
+
+def is_latest_sent(event_id):
+    if type(event_id) is not int:
+        raise serializers.ValidationError({"retry": "Debe ser el id de una publicación."})
+    # La fila se bloquea antes de buscar una más nueva: así dos reintentos simultáneos no envían dos veces.
+    event = PublishEvent.objects.select_for_update(of=("self",)).filter(pk=event_id, ok=True).first()
+    return event is not None and not PublishEvent.objects.filter(ok=True, pk__gt=event_id).exists()
 
 
 def pending_changes():

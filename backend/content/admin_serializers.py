@@ -75,7 +75,6 @@ class ProjectImageSerializer(serializers.ModelSerializer):
 
     def get_fields(self):
         fields = super().get_fields()
-        # La imagen se reemplaza borrando y subiendo otra: al editar solo cambian textos y orden.
         if self.instance is not None:
             fields["image"].required = False
             fields["project"].read_only = True

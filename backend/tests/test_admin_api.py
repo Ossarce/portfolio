@@ -1,5 +1,6 @@
 import io
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Event
 
 import pytest
@@ -157,6 +158,38 @@ def test_borrar_imagen_borra_el_archivo(api, project, tmp_path):
 
     assert not ProjectImage.objects.exists()
     assert not (tmp_path / path).exists()
+
+
+def test_reemplazar_imagen_conserva_textos_orden_y_archivo_publicado(api, project):
+    for alt in ("Primera", "Segunda"):
+        api.post("/api/admin/images/", {"project": project.id, "image": png(), "alt": alt, "caption": "Leyenda"}, format="multipart")
+    image = ProjectImage.objects.get(alt="Primera")
+    previous = Path(image.image.path)
+    Change.objects.all().delete()
+
+    response = api.patch(f"/api/admin/images/{image.id}/", {"image": png(900, 600)}, format="multipart")
+
+    assert response.status_code == 200, response.json()
+    image.refresh_from_db()
+    assert (image.alt, image.caption, image.order) == ("Primera", "Leyenda", 0)
+    assert (image.width, image.height) == (900, 600)
+    assert Path(image.image.path) != previous
+    assert previous.exists()
+    change = Change.objects.get()
+    assert (change.action, change.object_id, change.fields) == ("updated", image.id, {"image": [True, True]})
+    assert api.get("/api/admin/publish/", {"pending_only": 1}).json() == {"pending": True}
+
+
+def test_reemplazar_con_un_archivo_invalido_conserva_la_imagen(api, project):
+    created = api.post("/api/admin/images/", {"project": project.id, "image": png(), "alt": "x"}, format="multipart").json()
+    Change.objects.all().delete()
+    fake = SimpleUploadedFile("nota.png", b"no soy una imagen", content_type="image/png")
+
+    response = api.patch(f"/api/admin/images/{created['id']}/", {"image": fake}, format="multipart")
+
+    assert response.status_code == 400
+    assert api.get("/api/admin/images/").json() == [created]
+    assert not Change.objects.exists()
 
 
 def test_filtra_elementos_por_proyecto(api, project):

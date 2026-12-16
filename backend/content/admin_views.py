@@ -70,7 +70,10 @@ class AuditMixin:
         before = snapshot(self.get_serializer(item).data)
         super().perform_update(serializer)
         item = serializer.instance
-        if changes := diff(before, snapshot(serializer.data)):
+        changes = diff(before, snapshot(serializer.data))
+        if self.audit_kind == "image" and "image" in serializer.validated_data:
+            changes["image"] = [True, True]
+        if changes:
             record(self.request, Change.Action.UPDATED, self.audit_kind, self.audit_label(item), self.audit_project(item), changes, object_id=item.pk)
 
     @transaction.atomic
@@ -104,6 +107,7 @@ class ProjectViewSet(AuditMixin, AdminMixin, ReorderMixin, viewsets.ModelViewSet
 
 
 class ProjectImageViewSet(AuditMixin, AdminMixin, ByProjectMixin, ReorderMixin, viewsets.ModelViewSet):
+    # Al reemplazar, el archivo anterior se conserva: el sitio publicado lo enlaza hasta la próxima compilación.
     audit_kind = "image"
     serializer_class = s.ProjectImageSerializer
     queryset = ProjectImage.objects.all()

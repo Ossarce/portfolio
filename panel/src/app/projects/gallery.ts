@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, inject, input, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, errorsOf, formError } from '../core/api';
 import { Collection } from '../core/collection';
@@ -16,6 +16,7 @@ import { Confirm, Icon } from '../core/ui';
         <p>El carrusel de la hoja, en este orden. La primera también se amplía desde la portada del sitio.</p>
       </div>
 
+      <p class="sr" role="status">{{ announcement() }}</p>
       @switch (images.status()) {
         @case ('loading') { <div class="skeleton"><span></span><span></span></div> }
         @case ('error') {
@@ -33,7 +34,7 @@ import { Confirm, Icon } from '../core/ui';
                     </span>
                     <img [src]="image.url" [alt]="image.alt" [width]="image.width" [height]="image.height" loading="lazy" />
                     @if (images.editing() === image.id) {
-                      <form class="sheet" (ngSubmit)="images.save()">
+                      <form class="sheet" (ngSubmit)="saveTexts()">
                         <label class="field">
                           <span>Texto alternativo</span>
                           <input name="alt" [(ngModel)]="images.draft.alt" maxlength="200" required [attr.aria-invalid]="!!images.error('alt')" />
@@ -56,14 +57,24 @@ import { Confirm, Icon } from '../core/ui';
                         <span>{{ image.width }} × {{ image.height }}</span>
                       </div>
                       <div class="row-tools">
+                        <button type="button" class="btn small" [disabled]="replacing() !== null && replacing() !== image.id" [attr.aria-busy]="replacing() === image.id"
+                          [attr.aria-label]="(replacing() === image.id ? 'Subiendo… imagen ' : 'Reemplazar imagen ') + (i + 1)" (click)="pick(image)">
+                          {{ replacing() === image.id ? 'Subiendo…' : 'Reemplazar' }}
+                        </button>
                         <button type="button" class="btn small" (click)="images.edit(image)">Editar textos</button>
                         <app-confirm [label]="'Borrar imagen ' + (i + 1)" question="¿Borrar esta imagen?" (confirmed)="images.remove(image)" />
                       </div>
+                    }
+                    @if (replaceResult(); as result) {
+                      @if (result.id === image.id) {
+                        <p class="result" [class.form-error]="result.failed" [attr.role]="result.failed ? 'alert' : null">{{ result.text }}</p>
+                      }
                     }
                   </div>
                 </li>
               }
             </ol>
+            <input #replacement type="file" accept="image/*" hidden (change)="replace()" />
             @if (images.listError()) { <p class="form-error" role="alert">{{ images.listError() }}</p> }
           } @else {
             <div class="empty"><strong>Sin galería.</strong> La hoja muestra la portada en su lugar. Sube capturas abajo para tener carrusel.</div>
@@ -104,23 +115,40 @@ import { Confirm, Icon } from '../core/ui';
     .text strong{display:block;font-weight:600}
     .text span{display:block;font-size:13px;color:var(--soft)}
     .row-tools{display:flex;gap:6px;align-items:center}
+    .result{grid-column:3 / -1;margin:0;font-size:14px}
+    .result:not(.form-error){color:var(--soft)}
     .upload{margin-top:24px;padding-top:20px;border-top:1px dashed var(--hair)}
     h3{font-size:15px;font-weight:700}
+    @media (max-width:1000px){
+      .shot{grid-template-columns:auto 160px minmax(0,1fr)}
+      .order,.shot img{grid-row:1 / span 2}
+      .row-tools{grid-column:3;flex-wrap:wrap}
+    }
     @media (max-width:760px){
       .shot{grid-template-columns:auto 1fr}
+      .order,.shot img{grid-row:auto}
       .shot img{width:100%}
-      .text,.row-tools,.shot form{grid-column:1 / -1}
+      .text,.row-tools,.result,.shot form{grid-column:1 / -1}
     }
   `,
 })
 export class Gallery implements OnInit {
   private api = inject(Api);
   private fileInput = viewChild<ElementRef<HTMLInputElement>>('file');
+  private replacement = viewChild<ElementRef<HTMLInputElement>>('replacement');
+  private target: ProjectImage | null = null;
   readonly project = input.required<number>();
   protected images!: Collection<ProjectImage>;
   protected readonly file$ = signal<File | null>(null);
   protected readonly uploading = signal(false);
   protected readonly uploadError = signal<string | null>(null);
+  protected readonly replacing = signal<number | null>(null);
+  protected readonly replaceResult = signal<{ id: number; text: string; failed: boolean } | null>(null);
+  protected readonly announcement = computed(() => {
+    if (this.replacing() !== null) return 'Subiendo imagen…';
+    const result = this.replaceResult();
+    return result && !result.failed ? result.text : '';
+  });
   protected alt = '';
   protected caption = '';
 
@@ -131,6 +159,42 @@ export class Gallery implements OnInit {
       toPayload: ({ alt, caption }) => ({ alt, caption }),
     });
     this.images.load();
+  }
+
+  protected pick(image: ProjectImage) {
+    // El botón en curso no se desactiva para no perder el foco del teclado.
+    if (this.replacing() !== null) return;
+    this.target = image;
+    this.replacement()?.nativeElement.click();
+  }
+
+  protected async replace() {
+    const input = this.replacement()?.nativeElement;
+    const file = input?.files?.[0];
+    const id = this.target?.id;
+    if (!input || !file || id === undefined) return;
+    const body = new FormData();
+    body.append('image', file);
+    // Sin vaciarlo, elegir de nuevo el mismo archivo no dispara «change».
+    input.value = '';
+    this.replacing.set(id);
+    this.replaceResult.set(null);
+    try {
+      const updated = await this.api.patch<ProjectImage>(`admin/images/${id}/`, body);
+      this.images.items.update((items) => items.map((item) => (item.id === id ? updated : item)));
+      this.replaceResult.set({ id, text: 'Imagen reemplazada. Revisa que el texto alternativo todavía la describa.', failed: false });
+    } catch (error) {
+      const errors = errorsOf(error);
+      this.replaceResult.set({ id, text: errors['image']?.join(' ') ?? formError(errors) ?? 'No se pudo reemplazar la imagen.', failed: true });
+    } finally {
+      this.replacing.set(null);
+    }
+  }
+
+  protected async saveTexts() {
+    const id = this.images.editing();
+    await this.images.save();
+    if (this.images.editing() === null && this.replaceResult()?.id === id) this.replaceResult.set(null);
   }
 
   async upload() {

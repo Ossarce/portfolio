@@ -59,7 +59,9 @@ def undo(change, request):
     same_target = Q(object_id=pk)
     if change.kind == "project":
         same_target |= Q(object_id__isnull=True, project_id=pk)
-    if instance is None or newer.filter(same_target).exists():
+    # Un cambio de archivo no toca los textos y no se puede revertir: si bloqueara, no habría salida.
+    blocking = [other for other in newer.filter(same_target) if not (other.fields and other.fields.keys() <= FILES)]
+    if instance is None or blocking:
         raise UndoConflict("El elemento se editó después o ya no existe. Revierte primero la edición más reciente.")
 
     context = {"request": request}

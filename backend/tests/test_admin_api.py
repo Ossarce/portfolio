@@ -192,6 +192,21 @@ def test_reemplazar_con_un_archivo_invalido_conserva_la_imagen(api, project):
     assert not Change.objects.exists()
 
 
+def test_reemplazar_imagen_no_impide_revertir_una_edicion_de_texto_anterior(api, project):
+    created = api.post("/api/admin/images/", {"project": project.id, "image": png(), "alt": "Antes"}, format="multipart").json()
+    url = f"/api/admin/images/{created['id']}/"
+    api.patch(url, {"alt": "Después"}, format="json")
+    edit = Change.objects.get(action="updated")
+    replaced = api.patch(url, {"image": png(900, 600)}, format="multipart").json()
+
+    response = api.post(f"/api/admin/publish/changes/{edit.id}/undo/")
+
+    assert response.status_code == 204, response.content
+    image = ProjectImage.objects.get()
+    assert image.alt == "Antes"
+    assert image.image.url in replaced["url"]
+
+
 def test_filtra_elementos_por_proyecto(api, project):
     other = Project.objects.create(slug="otro", title="Otro", summary="x")
     Section.objects.create(project=project, title="Mía", body="x")
